@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
 import '../../state/account_state.dart';
 import '../../state/settings_state.dart';
@@ -11,6 +12,7 @@ import '../common/app_dialog.dart';
 import '../common/app_sheet.dart';
 import '../common/overview_card.dart';
 import '../onboarding/api_key_page.dart';
+import '../settings/credential_recovery_dialog.dart';
 import '../settings/settings_widgets.dart';
 import '../shell/page_frame.dart';
 import '../theme/app_icons.dart';
@@ -512,6 +514,12 @@ Future<void> manageApiKey(BuildContext context, WidgetRef ref) async {
           ],
         ),
       );
-      if (ok == true) await ref.read(settingsProvider.notifier).setApiKey('');
+      if (ok != true) return;
+      Feel.thud();
+      try {
+        await ref.read(settingsProvider.notifier).setApiKey('');
+      } catch (e) {
+        if (!context.mounted || !await offerCredentialRecovery(context, ref, e)) rethrow;
+      }
   }
 }

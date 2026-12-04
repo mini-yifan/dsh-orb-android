@@ -44,7 +44,7 @@ class PhoneCoordinateImageCommitTest {
             override fun gate() = object : UserGate {
                 override fun confirm(request: ConfirmRequest): Decision {
                     confirmations++
-                    assertFalse(request.offerTaskWaiver)
+                    assertTrue(request.allowRound)
                     return Decision.ALLOW_ONCE
                 }
                 override fun handoff(reason: String, timeoutMs: Long): HandoffResult = error("unused")

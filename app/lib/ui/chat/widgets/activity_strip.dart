@@ -4,10 +4,11 @@
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../feel/feel.dart';
 import '../../../l10n/l10n.dart';
 import '../../../state/chat_state.dart';
 import '../../../state/run_pulse.dart';
@@ -97,7 +98,7 @@ class _ActivityStripSlotState extends ConsumerState<ActivityStripSlot> with Sing
   @override
   Widget build(BuildContext context) {
     final sessionId = widget.sessionId;
-    final activity = ref.watch(chatProvider(sessionId).select(runActivityOf));
+    final activity = ref.watch(runActivityProvider(sessionId));
     final pulse = ref.watch(runPulseProvider(sessionId));
     return ListenableBuilder(
       listenable: pulse,
@@ -192,7 +193,7 @@ class _ActivityStripState extends State<ActivityStrip> {
   }
 
   void _showStats() {
-    HapticFeedback.selectionClick();
+    Feel.tick();
     _statsTimer?.cancel();
     _statsTimer = Timer(ActivityStrip.statsFor, () {
       if (mounted) setState(() => _statsTimer = null);
@@ -218,6 +219,8 @@ class _ActivityStripState extends State<ActivityStrip> {
       child: GlassSurface(
         tier: GlassTier.chrome,
         stadium: true,
+        // One backdrop sample with the deck's other bars (chat page).
+        grouped: true,
         onTap: widget.onTap,
         onLongPress: _showStats,
         child: ConstrainedBox(
@@ -298,6 +301,10 @@ class _Line extends StatelessWidget {
   final Duration? elapsed;
   final String? stats;
 
+  // Leave the transition unkeyed so AnimatedSwitcher assigns each fade its own key.
+  // The same activity can return while an older copy is still fading out.
+  static Widget _fade(Widget child, Animation<double> animation) => FadeTransition(opacity: animation, child: child);
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -348,6 +355,9 @@ class _Line extends StatelessWidget {
         Expanded(
           child: AnimatedSwitcher(
             duration: AppMotion.of(context, AppMotion.quick),
+            transitionBuilder: !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS
+                ? _fade
+                : AnimatedSwitcher.defaultTransitionBuilder,
             layoutBuilder: (current, previous) =>
                 Stack(alignment: Alignment.centerLeft, children: [...previous, ?current]),
             child: Row(

@@ -1,4 +1,6 @@
-// Portions derived from Phase (https://github.com/CikeSeven/phase), used with the author's permission. See THIRD_PARTY_NOTICES.md.
+// SPDX-FileCopyrightText: 2026 CikeSeven
+// SPDX-License-Identifier: MIT
+// See THIRD_PARTY_NOTICES.md.
 // Local changes: registers into PhoneRegistry; stops the task on screen off, interrupt and
 // unbind through ControlListener; debug-only probe.
 
@@ -20,6 +22,7 @@ import android.view.Display
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import io.github.ccch1mneyyy.dsh_app.phone.PhoneRegistry
+import io.github.ccch1mneyyy.dsh_app.phone.PhoneTasks
 
 /**
  * DSH's accessibility service (same process as the app). While connected it is the MAIN
@@ -29,6 +32,7 @@ import io.github.ccch1mneyyy.dsh_app.phone.PhoneRegistry
  */
 class PhoneA11yService : AccessibilityService() {
     internal val clock = EventClock()
+    internal val eventTexts = EventTexts()
     internal val focusInputObservation = FocusInputObservation()
     private var focusInputMethod: FocusInputMethod33? = null
     private var focusInputRetired = false
@@ -48,6 +52,17 @@ class PhoneA11yService : AccessibilityService() {
     }
     private var overlay: ControlOverlay? = null
     private var driver: MainScreenDriver? = null
+    private var companionScreens: CompanionScreenSampler? = null
+    @Volatile internal var companionActivityAt = Long.MIN_VALUE
+        private set
+
+    internal fun companionScreenSample(control: io.github.ccch1mneyyy.dsh_app.phone.PhoneControl,
+        excluded: Set<String>, current: () -> Boolean, image: Boolean = false): Map<String, Any?> =
+        companionScreens?.sample(control, excluded, current, image) ?: mapOf("status" to "disconnected")
+
+    internal fun companionScreenCurrent(control: io.github.ccch1mneyyy.dsh_app.phone.PhoneControl,
+        excluded: Set<String>, packageName: String, requireIdle: Boolean): Boolean =
+        companionScreens?.permitsCurrent(control, excluded, packageName, requireIdle) == true
     private var probe: A11yProbe? = null
     private var receiverRegistered = false
     private var overlayContext: Context? = null
@@ -72,7 +87,7 @@ class PhoneA11yService : AccessibilityService() {
     private val screenOff = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             // l10n:keep agent stop reason
-            if (intent.action == Intent.ACTION_SCREEN_OFF) stopAll("屏幕关闭了")
+            if (intent.action == Intent.ACTION_SCREEN_OFF) stopAll("屏幕关闭了", PhoneTasks.StopSource.SCREEN_OFF)
         }
     }
 
@@ -92,6 +107,7 @@ class PhoneA11yService : AccessibilityService() {
         val d = MainScreenDriver(this, o)
         overlay = o
         driver = d
+        companionScreens = CompanionScreenSampler(this, o)
         instance = this
         PhoneRegistry.mainDriver = d
         PhoneRegistry.overlayGate = o
@@ -106,7 +122,14 @@ class PhoneA11yService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        clock.tick(event?.packageName)
+        if (event != null) eventTexts.record(event)
+        clock.tick(event?.packageName, event?.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED ||
+            event?.eventType == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED)
+        if (event != null && event.eventType in setOf(AccessibilityEvent.TYPE_VIEW_CLICKED,
+                AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED, AccessibilityEvent.TYPE_VIEW_SCROLLED,
+                AccessibilityEvent.TYPE_TOUCH_INTERACTION_START)) companionActivityAt = android.os.SystemClock.uptimeMillis()
+        // A keyboard coming or going moves the control clear of it.
+        if (event?.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) overlay?.onWindowsChanged()
         // Window changes retire both coordinates and screenshot authorization. Only an identified
         // window of this service's controls is exempt; switching to DSH itself is still a transition.
         if (event != null && invalidatesVisual(event.eventType) {
@@ -141,11 +164,15 @@ class PhoneA11yService : AccessibilityService() {
         super.onDestroy()
     }
 
-    /** Screen off, lock, interrupt: abort what runs, answer pending questions with STOP, tell the core. */
-    internal fun stopAll(reason: String) {
-        driver?.abort()
-        overlay?.stopAll()
-        PhoneRegistry.controlListener?.onStopAllRequested(reason)
+    /** Commit the ambient fence before cancelling prompts, whose STOP reply is not a user choice. */
+    internal fun stopAll(reason: String, source: PhoneTasks.StopSource =
+        PhoneTasks.StopSource.ENVIRONMENT) {
+        try {
+            PhoneRegistry.controlListener?.onStopAllRequested(reason, source)
+        } finally {
+            driver?.abort()
+            overlay?.stopAll()
+        }
     }
 
     private fun teardown(reason: String) {
@@ -158,16 +185,22 @@ class PhoneA11yService : AccessibilityService() {
         if (PhoneRegistry.overlayGate === o) PhoneRegistry.overlayGate = null
         if (instance === this) instance = null
         invalidateOverlayWindowContext()
-        d?.abort()
-        o?.destroy()
-        d?.close()
-        probe?.unregister()
-        probe = null
-        if (receiverRegistered) { runCatching { unregisterReceiver(screenOff) }; receiverRegistered = false }
-        driver = null
-        overlay = null
-        Log.i(TAG, "accessibility service gone: $reason")
-        PhoneRegistry.controlListener?.let { it.onStopAllRequested(reason); it.onAccessibilityChanged(false) }
+        try {
+            PhoneRegistry.controlListener?.onStopAllRequested(reason)
+        } finally {
+            d?.abort()
+            o?.destroy()
+            d?.close()
+            companionScreens?.close()
+            companionScreens = null
+            probe?.unregister()
+            probe = null
+            if (receiverRegistered) { runCatching { unregisterReceiver(screenOff) }; receiverRegistered = false }
+            driver = null
+            overlay = null
+            Log.i(TAG, "accessibility service gone: $reason")
+            PhoneRegistry.controlListener?.onAccessibilityChanged(false)
+        }
     }
 
     companion object {

@@ -1,13 +1,13 @@
 // One menu for every message, after DSH Web's `MessageIconActions` (copy,
-// branch) with a Claude-style long-press sheet. Long-press a bubble or a reply,
+// branch) with a long-press sheet. Long-press a bubble or a reply,
 // or tap ⋯ at the end of a reply's action row: the same sheet. A preview, then
 // what you do with this message, then what opens a new conversation (DSH
 // forks; the source stays as it is). Pictures in messages get the same sheet
 // with the picture as the preview.
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
+import '../../../feel/feel.dart';
 import '../../../l10n/l10n.dart';
 import '../../common/app_sheet.dart';
 import '../../settings/settings_widgets.dart' show SettingsTile;
@@ -23,6 +23,7 @@ enum MessageAction {
   selectText(AppIcons.selectText),
   quote(AppIcons.quote),
   share(AppIcons.share),
+  readAloud(AppIcons.readAloud),
   regenerate(AppIcons.regenerate),
   branch(AppIcons.fork),
   edit(AppIcons.edit);
@@ -35,6 +36,7 @@ enum MessageAction {
     MessageAction.selectText => appL10n.chatSelectText,
     MessageAction.quote => appL10n.chatQuote,
     MessageAction.share => appL10n.commonShare,
+    MessageAction.readAloud => appL10n.speechReadAloud,
     MessageAction.regenerate => appL10n.chatRegenerate,
     MessageAction.branch => appL10n.chatBranchFromHere,
     MessageAction.edit => appL10n.chatEditAndResend,
@@ -79,7 +81,7 @@ Future<MessageAction?> showMessageMenu(
   required List<MessageAction> actions,
   List<MenuGroup> extra = const [],
 }) {
-  HapticFeedback.mediumImpact();
+  Feel.press();
   final ordered = [
     for (final action in MessageAction.values)
       if (actions.contains(action)) action,
@@ -129,7 +131,7 @@ Future<ImageAction?> showImageMenu(
   String? name,
   List<ImageAction> actions = ImageAction.values,
 }) {
-  HapticFeedback.mediumImpact();
+  Feel.press();
   return showAppSheet<ImageAction>(
     context,
     isScrollControlled: true,
@@ -347,7 +349,7 @@ class _SelectTextSheetState extends State<_SelectTextSheet> {
         ),
       );
     }
-    return AdaptiveTextSelectionToolbar.buttonItems(anchors: region.contextMenuAnchors, buttonItems: items);
+    return glassSelectionToolbar(context, region.contextMenuAnchors, items);
   }
 
   @override
@@ -362,11 +364,13 @@ class _SelectTextSheetState extends State<_SelectTextSheet> {
           actions: [TextButton(onPressed: widget.onCopyAll, child: Text(l10n.chatCopyAll))],
         ),
         Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 4, 24, 32),
-            child: SelectionArea(
-              onSelectionChanged: (content) => _selected = content?.plainText ?? '',
-              contextMenuBuilder: _toolbar,
+          // Scrollables inside the region participate in Flutter's edge auto-scroll.
+          child: SelectionArea(
+            selectionControls: glassSelectionControls,
+            onSelectionChanged: (content) => _selected = content?.plainText ?? '',
+            contextMenuBuilder: _toolbar,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(24, 4, 24, 32),
               child: widget.markdown
                   ? MarkdownBody(text: widget.text, selectable: false)
                   : Text(widget.text, style: AppType.chatBody(context, color: theme.colorScheme.onSurface)),

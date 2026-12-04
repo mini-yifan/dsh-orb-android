@@ -8,7 +8,6 @@ import 'dart:ui' as ui;
 import 'package:flutter/widgets.dart';
 
 import 'custom_launch.dart';
-import 'launch_motion.dart';
 import 'launch_video.dart';
 
 /// One custom launch picture, ready to show: its first frame is decoded.
@@ -23,8 +22,8 @@ abstract class LaunchMedia extends ChangeNotifier {
   /// come to rest.
   void play({VoidCallback? onDone});
 
-  /// A still's "round": as long as the default motion, so a cold start shows it as long.
-  static const stillRound = LaunchMotion.total;
+  /// A still's "round": long enough to be seen, short enough not to be waited on.
+  static const stillRound = Duration(milliseconds: 1800);
 
   /// Opens [custom] for a screen of [screen] physical pixels; null when it can't be read
   /// (missing, damaged, not what it says it is).
@@ -41,10 +40,11 @@ abstract class LaunchMedia extends ChangeNotifier {
 
   /// The size to decode a [width] × [height] picture at so it fills or fits [screen] without
   /// waste; never larger than the file.
-  static ui.TargetImageSize targetSize(int width, int height, Size screen, LaunchFit fit) {
+  static ui.TargetImageSize targetSize(int width, int height, Size screen, LaunchFit fit, {double zoom = 1}) {
     final sx = screen.width / width;
     final sy = screen.height / height;
-    final scale = fit == LaunchFit.fill ? (sx > sy ? sx : sy) : (sx < sy ? sx : sy);
+    final z = fit == LaunchFit.fill ? zoom.clamp(1.0, CustomLaunch.maxZoom) : 1.0;
+    final scale = (fit == LaunchFit.fill ? (sx > sy ? sx : sy) : (sx < sy ? sx : sy)) * z;
     if (scale >= 1) return ui.TargetImageSize(width: width, height: height);
     return ui.TargetImageSize(
       width: (width * scale).ceil().clamp(1, width),
@@ -99,7 +99,7 @@ class _FramesMedia extends LaunchMedia {
     final buffer = await ui.ImmutableBuffer.fromFilePath(custom.path);
     final codec = await ui.instantiateImageCodecWithSize(
       buffer,
-      getTargetSize: (w, h) => LaunchMedia.targetSize(w, h, screen, custom.fit),
+      getTargetSize: (w, h) => LaunchMedia.targetSize(w, h, screen, custom.fit, zoom: custom.zoom),
     );
     try {
       final first = await codec.getNextFrame();

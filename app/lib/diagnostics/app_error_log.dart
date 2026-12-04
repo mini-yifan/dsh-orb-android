@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
@@ -5,12 +6,14 @@ import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
 
+import 'diagnostics_channel.dart';
 import 'redact.dart';
 
 enum AppErrorSource { flutter, platform, session }
 
-/// A bounded, already-redacted record from this app process (and persisted
-/// across restarts when [AppErrorLog.attachFile] is enabled).
+/// A bounded, already-redacted record from this app process. Persistent evidence
+/// retains only its category and source locations, never the error body; when
+/// [AppErrorLog.attachFile] is enabled, redacted JSONL lines are also stored locally.
 class AppErrorRecord {
   const AppErrorRecord({required this.at, required this.source, required this.message, required this.stack});
 
@@ -43,10 +46,11 @@ class AppErrorRecord {
 }
 
 /// Records before delegating to the existing error handlers. Collection is
-/// synchronous; when [attachFile] is called, redacted JSONL lines are also
-/// persisted to disk so crashes survive an app restart.
+/// synchronous and in memory; content-free persistence is queued separately
+/// (and redacted JSONL lines are persisted when [attachFile] is called).
 class AppErrorLog {
-  AppErrorLog({DateTime Function()? clock}) : _clock = clock ?? DateTime.now;
+  AppErrorLog({DateTime Function()? clock, this._diagnostics = const DiagnosticsChannel()})
+    : _clock = clock ?? DateTime.now;
 
   static const maxRecords = 40;
   static const maxFileBytes = 256 * 1024;
@@ -55,6 +59,10 @@ class AppErrorLog {
   static const _maxInputLength = 16000;
 
   final DateTime Function() _clock;
+  final DiagnosticsChannel _diagnostics;
+  final ValueNotifier<int> revision = ValueNotifier(0);
+  bool _notificationPending = false;
+  bool _notifying = false;
   final Queue<AppErrorRecord> _records = Queue();
   File? _file;
   bool _recording = false;
@@ -103,7 +111,9 @@ class AppErrorLog {
       );
       if (_records.length == maxRecords) _records.removeFirst();
       _records.addLast(record);
-      _persist(record);
+      _changed();
+      unawaited(_persist(record, error));
+      _persistFile(record);
     } catch (_) {
       // Diagnostics must not replace the error being reported with its own.
     } finally {
@@ -111,7 +121,37 @@ class AppErrorLog {
     }
   }
 
-  void _persist(AppErrorRecord record) {
+  void _changed() {
+    // Coalesce bursts; an error raised by a listener must not recursively notify.
+    if (_notificationPending || _notifying) return;
+    _notificationPending = true;
+    scheduleMicrotask(() {
+      _notificationPending = false;
+      _notifying = true;
+      try {
+        revision.value++;
+      } finally {
+        _notifying = false;
+      }
+    });
+  }
+
+  Future<void> _persist(AppErrorRecord record, Object error) async {
+    try {
+      final type = error.runtimeType.toString();
+      final locations = RegExp(r'\((package:(?:dsh_app|flutter)/[A-Za-z0-9_/.-]{1,120}\.dart:[0-9]{1,7}:[0-9]{1,7})\)');
+      final stack = locations.allMatches(record.stack).take(6).map((m) => m[1]!).join('\n');
+      await _diagnostics.recordAppError(
+        source: record.source.name,
+        errorType: diagnosticErrorTypes.contains(type) ? type : 'OtherError',
+        stack: stack,
+      );
+    } catch (_) {
+      // Diagnostic IO must never report another app error or alter the original handler.
+    }
+  }
+
+  void _persistFile(AppErrorRecord record) {
     final file = _file;
     if (file == null) return;
     try {

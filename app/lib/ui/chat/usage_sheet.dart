@@ -9,6 +9,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
 import '../../state/usage_state.dart';
+import '../../state/subscriptions_state.dart';
+import '../../state/providers_state.dart';
 import '../common/app_sheet.dart';
 import '../common/sheet_title_bar.dart';
 import '../theme/theme.dart';
@@ -142,11 +144,11 @@ class _RingPainter extends CustomPainter {
 }
 
 /// 用量弹层:上下文窗口、本对话的 token、DeepSeek 余额。
-Future<void> showUsageSheet(BuildContext context, {required String sessionId, ModelSelection? model}) {
+Future<void> showUsageSheet(BuildContext context, {required String sessionId, ModelSelection? model, String? speed}) {
   return showAppSheet<void>(
     context,
     isScrollControlled: true,
-    builder: (context) => UsageSheet(sessionId: sessionId, model: model),
+    builder: (context) => UsageSheet(sessionId: sessionId, model: model, speed: speed),
   );
 }
 
@@ -162,10 +164,13 @@ Future<void> showUsageSheet(BuildContext context, {required String sessionId, Mo
 ///     本对话 …          DeepSeek 余额 …
 /// ```
 class UsageSheet extends ConsumerWidget {
-  const UsageSheet({super.key, required this.sessionId, this.model});
+  const UsageSheet({super.key, required this.sessionId, this.model, this.speed});
 
   final String sessionId;
   final ModelSelection? model;
+
+  /// This conversation's decoding speed, its figure only (`117`).
+  final String? speed;
 
   static const _margin = EdgeInsets.symmetric(horizontal: SheetTitleBar.inset);
 
@@ -174,6 +179,7 @@ class UsageSheet extends ConsumerWidget {
     final l10n = context.l10n;
     final usage = ref.watch(sessionUsageProvider(sessionId));
     final pricing = model == null ? null : knownPricing['${model!.provider}/${model!.model}'];
+    final subscription = Subscription.fromWire(model?.provider);
     return SafeArea(
       top: false,
       child: SingleChildScrollView(
@@ -183,13 +189,148 @@ class UsageSheet extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             SheetTitleBar(l10n.activityUsage),
-            SessionUsageSections(usage: usage, pricing: pricing, sheet: true, margin: _margin),
+            SessionUsageSections(usage: usage, pricing: pricing, speed: speed, sheet: true, margin: _margin),
             const SizedBox(height: 16),
-            BalanceCard(title: l10n.activityUsageBalance, margin: _margin),
+            if (subscription == null)
+              BalanceCard(title: l10n.activityUsageBalance, margin: _margin)
+            else if (subscription != Subscription.chatgptOfficial)
+              _SubscriptionQuota(subscription: subscription, margin: _margin),
           ],
         ),
       ),
     );
+  }
+}
+
+class _SubscriptionQuota extends ConsumerWidget {
+  const _SubscriptionQuota({required this.subscription, required this.margin});
+  final Subscription subscription;
+  final EdgeInsets margin;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final profile = ref.watch(subscriptionProfileProvider(subscription));
+    final currentProfile = profile.isLoading || profile.hasError ? null : profile.value;
+    if (currentProfile != null && !isSubscriptionRoute(currentProfile)) {
+      return BalanceCard(title: l10n.activityUsageBalance, margin: margin);
+    }
+    Widget message(String text) => SheetGroup(
+      margin: margin,
+      children: [Padding(padding: const EdgeInsets.all(16), child: Text(text))],
+    );
+    final body = profile.when(
+      skipLoadingOnRefresh: false,
+      skipLoadingOnReload: false,
+      loading: () => message(l10n.activityQuotaLoading),
+      error: (_, _) => message(l10n.activityQuotaUnavailable),
+      data: (profile) {
+        // A route with an API key is not a subscription, even if named anthropic.
+        if (profile == null) return message(l10n.activityQuotaUnavailable);
+        if (!isSubscriptionRoute(profile)) return const SizedBox.shrink();
+        return ref
+            .watch(subscriptionUsageProvider(subscription))
+            .when(
+              skipLoadingOnRefresh: false,
+              skipLoadingOnReload: false,
+              loading: () => message(l10n.activityQuotaLoading),
+              error: (error, _) => message(
+                error is DshRemoteException &&
+                        (error.code == 'gateway/method-not-found' ||
+                            error.code == 'gateway/not-found' ||
+                            error.code == 'gateway/invocation-unavailable')
+                    ? l10n.activityQuotaUnsupported
+                    : l10n.activityQuotaUnavailable,
+              ),
+              data: (usage) {
+                if (usage == null) return message(l10n.activityQuotaUnavailable);
+                if (usage.status == SubscriptionUsageStatus.unavailable) {
+                  return message(switch (usage.reason) {
+                    'expired' || 'auth_required' => l10n.activityQuotaAuthError,
+                    'permission_denied' => l10n.activityQuotaPermissionDenied,
+                    'network' => l10n.activityQuotaNetworkError,
+                    'rate_limited' => l10n.activityQuotaRateLimited,
+                    _ => l10n.activityQuotaUnavailable,
+                  });
+                }
+                if (usage.status == SubscriptionUsageStatus.unsupported) return message(l10n.activityQuotaUnsupported);
+                if (usage.status == SubscriptionUsageStatus.notSignedIn) return message(l10n.activityQuotaSignedOut);
+                return SheetGroup(
+                  margin: margin,
+                  children: [
+                    for (final window in usage.windows)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(_windowLabel(context, window)),
+                            Text(l10n.activityQuotaUsed(formatPercent(window.usedPercent / 100))),
+                            if (window.resetAt case final reset?) Text(_resetLabel(context, reset)),
+                          ],
+                        ),
+                      ),
+                  ],
+                );
+              },
+            );
+      },
+    );
+    final quota = currentProfile == null ? null : ref.watch(subscriptionUsageProvider(subscription));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SheetSectionLabel(
+          '${subscription == Subscription.chatgpt ? 'Codex' : subscriptionLabel(subscription)} · ${l10n.activityQuotaTitle}',
+          inset: margin.left,
+        ),
+        body,
+        Align(
+          alignment: Alignment.centerRight,
+          child: Padding(
+            padding: margin,
+            child: TextButton(
+              onPressed: profile.isLoading || (quota?.isLoading ?? false)
+                  ? null
+                  : () {
+                      if (currentProfile == null) {
+                        ref.invalidate(subscriptionProfileProvider(subscription));
+                      } else {
+                        ref.invalidate(subscriptionUsageProvider(subscription));
+                      }
+                    },
+              child: Text(l10n.activityQuotaRefresh),
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+      ],
+    );
+  }
+
+  String _resetLabel(BuildContext context, DateTime reset) {
+    final local = reset.toLocal();
+    final material = MaterialLocalizations.of(context);
+    return context.l10n.activityQuotaReset(
+      '${material.formatFullDate(local)} ${material.formatTimeOfDay(TimeOfDay.fromDateTime(local))}',
+    );
+  }
+
+  String _windowLabel(BuildContext context, SubscriptionUsageWindow window) {
+    final l10n = context.l10n;
+    if (window.id == 'primary' || window.id == 'secondary') {
+      if (window.windowSeconds == 18000) return l10n.activityQuotaFiveHour;
+      if (window.windowSeconds == 604800) return l10n.activityQuotaSevenDay;
+    }
+    return switch (window.id) {
+      'primary' => l10n.activityQuotaPrimary,
+      'secondary' => l10n.activityQuotaSecondary,
+      'five_hour' => l10n.activityQuotaFiveHour,
+      'seven_day' => l10n.activityQuotaSevenDay,
+      'seven_day_sonnet' => l10n.activityQuotaSevenDaySonnet,
+      'seven_day_opus' => l10n.activityQuotaSevenDayOpus,
+      _ => window.id,
+    };
   }
 }
 
@@ -203,12 +344,16 @@ class SessionUsageSections extends StatelessWidget {
     super.key,
     required this.usage,
     this.pricing,
+    this.speed,
     this.sheet = false,
     this.margin = const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
   });
 
   final SessionUsage usage;
   final TokenPricing? pricing;
+
+  /// This conversation's decoding speed, its figure only (`117`); null hides it.
+  final String? speed;
   final bool sheet;
   final EdgeInsets margin;
 
@@ -217,7 +362,7 @@ class SessionUsageSections extends StatelessWidget {
     final l10n = context.l10n;
     final sections = [
       (l10n.activityUsageContext, _ContextSection(usage: usage)),
-      (l10n.activityUsageChat, _TokenSection(usage: usage, pricing: pricing)),
+      (l10n.activityUsageChat, _TokenSection(usage: usage, pricing: pricing, speed: speed)),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -297,10 +442,7 @@ class _ContextSection extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       child: fraction == null || window == null
-          ? Text(
-              l10n.activityUsageWaiting,
-              style: theme.textTheme.bodyMedium?.copyWith(color: dsh.textTertiary),
-            )
+          ? Text(l10n.activityUsageWaiting, style: theme.textTheme.bodyMedium?.copyWith(color: dsh.textTertiary))
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -327,7 +469,7 @@ class _ContextSection extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 10),
-                _Bar(fraction: fraction, color: contextTone(context, fraction)),
+                UsageBar(fraction: fraction, color: contextTone(context, fraction)),
                 if (breakdown.isNotEmpty) ...[
                   const SizedBox(height: 10),
                   Text(
@@ -351,8 +493,8 @@ class _ContextSection extends StatelessWidget {
 }
 
 /// 6 高的细条;占用变化时平滑走到新位置。
-class _Bar extends StatelessWidget {
-  const _Bar({required this.fraction, required this.color});
+class UsageBar extends StatelessWidget {
+  const UsageBar({super.key, required this.fraction, required this.color});
 
   final double fraction;
   final Color color;
@@ -381,10 +523,11 @@ class _Bar extends StatelessWidget {
 }
 
 class _TokenSection extends StatelessWidget {
-  const _TokenSection({required this.usage, this.pricing});
+  const _TokenSection({required this.usage, this.pricing, this.speed});
 
   final SessionUsage usage;
   final TokenPricing? pricing;
+  final String? speed;
 
   @override
   Widget build(BuildContext context) {
@@ -412,10 +555,7 @@ class _TokenSection extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: _Stat(
-                  label: l10n.activityUsageCumulativeInput,
-                  value: formatTokens(usage.input),
-                ),
+                child: _Stat(label: l10n.activityUsageCumulativeInput, value: formatTokens(usage.input)),
               ),
               Expanded(
                 child: _Stat(label: l10n.activityOutput, value: formatTokens(usage.output)),
@@ -423,6 +563,10 @@ class _TokenSection extends StatelessWidget {
               Expanded(
                 child: _Stat(label: l10n.activityCacheHit, value: hit == null ? '—' : formatPercent(hit)),
               ),
+              if (speed case final speed?)
+                Expanded(
+                  child: _Stat(label: l10n.hubSessionTokenSpeed, value: speed),
+                ),
             ],
           ),
           const SizedBox(height: 10),

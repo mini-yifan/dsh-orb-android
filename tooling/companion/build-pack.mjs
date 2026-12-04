@@ -51,13 +51,14 @@ try {
       '--legal-comments=inline',
       `--alias:@framework=${join(framework, 'src')}`,
       `--outfile=${join(runtime, 'cubism-framework.js')}`,
-    ],
+    ].map((arg) => process.platform === 'win32' ? `"${arg}"` : arg),
     { stdio: 'inherit', shell: process.platform === 'win32' },
   );
 
   // Character: model data only. The app refuses scripts in this folder.
   const character = join(work, 'character');
-  cpSync(args.character, character, { recursive: true });
+  const output = resolve(args.out);
+  cpSync(args.character, character, { recursive: true, filter: (source) => resolve(source) !== output });
   cpSync(args.config, join(character, 'character.json'));
 
   const files = walk(work).sort();

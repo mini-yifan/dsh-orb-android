@@ -10,6 +10,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../orb_features.dart';
 import '../plugins/native/native_effects.dart';
 import '../plugins/native/native_file_platform.dart';
 import 'custom_launch.dart';
@@ -73,13 +74,16 @@ enum LaunchFileType {
 
 /// What the native side reads off a clip (`dsh/launch_clip` `probe`).
 class ClipProbe {
-  const ClipProbe({required this.duration, required this.width, required this.height});
+  const ClipProbe({required this.duration, required this.width, required this.height, this.audio = false});
 
   final Duration duration;
 
   /// The frame as shown (rotation applied).
   final int width;
   final int height;
+
+  /// It has a sound track.
+  final bool audio;
 }
 
 /// Reads a clip's length and size and saves its first frame as a PNG at `poster`; null when it
@@ -94,7 +98,8 @@ class LaunchImport {
     Future<Directory> Function()? directory,
     DateTime Function()? now,
     this.maxBytes = CustomLaunch.maxVideoBytes,
-    this.videos = true,
+    this.videos = OrbFeatures.videoWallpaper,
+    this.pictureLimit,
     this.action = 'launch',
   }) : platform = platform ?? MethodNativeFilePlatform(),
        probeClip = probeClip ?? _probeClip,
@@ -115,8 +120,12 @@ class LaunchImport {
   final bool videos;
 
   /// A picture or an animation over this is [LaunchImportProblem.tooLarge]: it is decoded whole.
-  /// Next to clips (the launch screen) that is 8 MB; photos only (the wallpaper), [maxBytes].
-  int get maxPictureBytes => videos ? math.min(CustomLaunch.maxImageBytes, maxBytes) : maxBytes;
+  /// [pictureLimit] when given (the wallpaper's 15 MB next to its clips' 30); else, next to clips
+  /// (the launch screen), 8 MB, and with photos only, [maxBytes].
+  int get maxPictureBytes => math.min(pictureLimit ?? (videos ? CustomLaunch.maxImageBytes : maxBytes), maxBytes);
+
+  /// A picture's own limit, under [maxBytes]; null: the launch screen's rule ([maxPictureBytes]).
+  final int? pictureLimit;
 
   /// Over [maxBytes]: next to clips, [LaunchImportProblem.overLimit] (a picture's own limit is
   /// lower); photos only, the picture is [LaunchImportProblem.tooLarge].
@@ -167,7 +176,7 @@ class LaunchImport {
   }
 
   /// Copies [bytes] into the launch folder, checks it and returns the launch screen it makes
-  /// (old files of [previous] are removed once the new one is in place).
+  /// ([previous] lends its fit and background; its files stay until the new one is saved).
   Future<(CustomLaunch?, LaunchImportProblem?)> keep(Stream<List<int>> bytes, {CustomLaunch? previous}) async {
     final dir = await directory();
     final stamp = now().microsecondsSinceEpoch;
@@ -219,6 +228,8 @@ class LaunchImport {
           edge: look?.edge,
           bytes: total,
           durationMs: probe.duration.inMilliseconds,
+          audio: probe.audio,
+          sound: previous?.sound ?? true,
         );
       } else {
         final look = await _look(kept.path);
@@ -236,7 +247,6 @@ class LaunchImport {
         );
       }
       created.clear();
-      await removeFiles(previous, except: custom);
       return (custom, null);
     } finally {
       for (final f in created) {
@@ -286,6 +296,7 @@ class LaunchImport {
         duration: Duration(milliseconds: ms),
         width: width,
         height: height,
+        audio: raw?['audio'] == true,
       );
     } on PlatformException {
       return null;

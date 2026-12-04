@@ -1,6 +1,7 @@
 // The row model between DSH ChatItems and the chat list.
 
 import 'package:dsh_client/dsh_client.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import '../../state/artifacts.dart';
 import '../../state/chat_state.dart';
@@ -175,6 +176,10 @@ final class CommandNoticeRow extends ChatRow {
 
 const toolGroupThreshold = 3;
 
+/// How many times [deriveRows] ran: the streaming guard tests count it.
+@visibleForTesting
+int debugDeriveRowsCount = 0;
+
 /// 把 transcript 折成列表行:
 /// - 按 seq 把内容分到 [turns] 的各轮(`turn/start` 到 `turn/end`);一段
 ///   (两条用户消息之间)里挤了几轮(自动触发的轮、目标轮次、后台任务回调)
@@ -207,7 +212,12 @@ List<ChatRow> deriveRows({
   List<TurnTrace> turns = const [],
   bool foldTurns = false,
   List<TurnArtifacts> artifacts = const [],
+  bool compactTools = false,
 }) {
+  debugDeriveRowsCount++;
+  // Her conversation (伙伴小屋): what she used is folded away, one call or many,
+  // and so is every ended turn's process, however it ended.
+  final groupAt = compactTools ? 1 : toolGroupThreshold;
   final rows = <ChatRow>[];
   final attached = <String>{};
   var tools = <ToolChatItem>[];
@@ -229,7 +239,7 @@ List<ChatRow> deriveRows({
     // 带原生卡片的调用单独成行,把前后切成几段,每段照旧(≥ 3 次成组)。
     var run = <ToolChatItem>[];
     void flushRun({bool live = false}) {
-      if (run.length >= toolGroupThreshold) {
+      if (run.length >= groupAt) {
         rows.add(ToolGroupRow(run, live: live));
       } else {
         for (final tool in run) {
@@ -366,7 +376,7 @@ List<ChatRow> deriveRows({
     final trace = turn;
     final done = trace != null && !trace.running && trace.endSeq != null ? trace : null;
     var index = lastText;
-    if (foldTurns && done != null && pieceStart != null && (done.endReason?.isCompleted ?? false)) {
+    if (foldTurns && done != null && pieceStart != null && (compactTools || (done.endReason?.isCompleted ?? false))) {
       index = fold(done, index, cut: cut);
     }
     final footnote = last ? done : null;

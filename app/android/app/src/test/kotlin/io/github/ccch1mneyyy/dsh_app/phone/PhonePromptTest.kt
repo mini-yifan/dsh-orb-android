@@ -36,24 +36,50 @@ class PhonePromptTest {
 
     @Test fun reviewNeverAuthorizesEvenIfAnotherSurfaceSendsAnAllowAction() {
         val t = begin(kind = PromptKind.REVIEW); val p = shown(t)
-        for (choice in listOf(PromptChoice.ALLOW_ONCE, PromptChoice.ALLOW_APP, PromptChoice.ALLOW_TASK, PromptChoice.CONTINUE)) {
+        for (choice in listOf(PromptChoice.ALLOW_ONCE, PromptChoice.ALLOW_APP, PromptChoice.CONTINUE)) {
             assertFalse(p.choose(choice)); assertTrue(t.live)
         }
         assertTrue(p.choose(PromptChoice.OPEN))
         assertEquals(PromptOutcome.OPEN, t.finalResult().outcome)
     }
 
-    @Test fun engineApprovalCannotGrantAnyTaskWaiver() {
+    @Test fun engineApprovalCannotGrantRoundOrVisualConsent() {
         val p = shown(begin())
-        assertFalse(p.choose(PromptChoice.ALLOW_TASK)); assertFalse(p.choose(PromptChoice.ALLOW_APP))
+        assertFalse(p.choose(PromptChoice.ALLOW_APP))
         assertTrue(p.choose(PromptChoice.ALLOW_ONCE))
     }
 
-    @Test fun nativeWaiverIsOnlyOfferedByItsNativeRequest() {
-        val c = PromptContent(PromptKind.NATIVE_CONFIRM, "step", ConfirmRequest("step", null, null, false, offerTaskWaiver = true))
+    @Test fun nativeRoundGrantIsOnlyOfferedByItsNativeRequest() {
+        val c = PromptContent(PromptKind.NATIVE_CONFIRM, "step", ConfirmRequest("step", null, null, false))
         val t = arbiter.begin(null, source, c, 30_000) { true }!!
-        assertTrue(shown(t).choose(PromptChoice.ALLOW_TASK))
-        assertEquals(PromptOutcome.ALLOW_TASK, t.await().outcome)
+        assertTrue(shown(t).choose(PromptChoice.ALLOW_APP))
+        assertEquals(PromptOutcome.ALLOW_APP, t.await().outcome)
+    }
+
+    @Test fun aOnceOnlyNativeRequestRejectsAnUnlistedRoundChoice() {
+        val request = ConfirmRequest("once", "App", "example.app", false, allowRound = false)
+        val t = arbiter.begin(null, source, PromptContent(PromptKind.NATIVE_CONFIRM, "once", request), 30_000) { true }!!
+        val p = shown(t)
+        assertFalse(p.choose(PromptChoice.ALLOW_APP))
+        assertTrue(p.choose(PromptChoice.ALLOW_ONCE))
+        assertEquals(PromptOutcome.ALLOW_ONCE, t.finalResult().outcome)
+    }
+
+    @Test fun passiveRevocationKeepsAReasonButAnActualUserStopDoesNot() {
+        val active = begin("active", PromptKind.HANDOFF)
+        assertTrue(shown(active).choose(PromptChoice.STOP))
+        assertEquals(PromptOutcome.STOPPED, active.await().outcome)
+        assertNull(active.await().reason)
+        var unlocked = true
+        val locked = begin("locked", PromptKind.HANDOFF) { unlocked }
+        shown(locked)
+        unlocked = false
+        locked.check()
+        assertEquals(PromptOutcome.STOPPED, locked.await().outcome)
+        assertEquals("stale", locked.await().reason)
+        val cancelled = begin("cancelled", PromptKind.NATIVE_CONFIRM)
+        cancelled.stop()
+        assertEquals("stale", cancelled.await().reason)
     }
 
     @Test fun sharedSlotNeverOverwritesANativeQuestion() {
@@ -226,13 +252,12 @@ class PhonePromptTest {
     @Test fun nativeConfirmationCannotSurviveExpiryOrOwnerReplacement() {
         val tasks = PhoneTasks()
         val owner = (tasks.begin() as PhoneTasks.Begin.Go).owner
-        val request = ConfirmRequest("step", "App", "example.app", false)
+        val request = ConfirmRequest("step", "App", "example.app", false, allowRound = false)
         val ticket = arbiter.begin(null, tasks, PromptContent(PromptKind.NATIVE_CONFIRM, "step", request), 30_000) {
             tasks.isCurrent(owner)
         }!!
         val p = shown(ticket, PromptSurface.APP)
         assertFalse(p.choose(PromptChoice.ALLOW_APP))
-        assertFalse(p.choose(PromptChoice.ALLOW_TASK))
         assertTrue(p.choose(PromptChoice.ALLOW_ONCE))
         assertEquals(PromptOutcome.ALLOW_ONCE, ticket.finalResult().outcome)
         now += 30_001
@@ -241,13 +266,18 @@ class PhonePromptTest {
         assertEquals(PromptOutcome.STOPPED, ticket.finalResult().outcome)
     }
 
-    @Test fun notificationsKeepOnceWithoutChangingOrdinaryChoices() {
-        val firstInApp = ConfirmRequest("step", "App", "example.app", firstInApp = true)
-        val content = PromptContent(PromptKind.NATIVE_CONFIRM, "step", firstInApp)
-        assertEquals(listOf(PromptChoice.ALLOW_APP, PromptChoice.ALLOW_ONCE, PromptChoice.REJECT, PromptChoice.STOP), content.choices)
-        // Three notification slots drop the one-shot choice; the wide permission keeps its place.
-        assertEquals(listOf(PromptChoice.ALLOW_APP, PromptChoice.REJECT, PromptChoice.STOP), content.notificationChoices)
+    @Test fun nativeChoicesFollowTheRoundGrant() {
+        val request = ConfirmRequest("step", "App", "example.app", firstInApp = true)
+        val content = PromptContent(PromptKind.NATIVE_CONFIRM, "step", request)
+        // 普通确认 = 允许一次 / 本轮允许 / 取消，通知与完整卡片一致。
+        assertEquals(listOf(PromptChoice.ALLOW_ONCE, PromptChoice.ALLOW_APP, PromptChoice.REJECT), content.choices)
+        assertEquals(content.choices, content.notificationChoices)
+        // 单次授权请求（allowRound = false）只有两档。
+        val once = content.copy(native = request.copy(allowRound = false))
+        assertEquals(listOf(PromptChoice.ALLOW_ONCE, PromptChoice.REJECT), once.choices)
+        assertEquals(once.choices, once.notificationChoices)
         val engine = PromptContent(PromptKind.APPROVAL, "approval")
+        assertEquals(listOf(PromptChoice.ALLOW_ONCE, PromptChoice.REJECT), engine.choices)
         assertEquals(engine.choices, engine.notificationChoices)
     }
 

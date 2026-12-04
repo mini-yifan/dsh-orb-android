@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../feel/feel.dart';
 import '../../../l10n/l10n.dart';
 import '../../../media/gallery.dart';
 import '../../common/brief_notice.dart';
@@ -21,7 +22,7 @@ typedef ImageBytes = Future<Uint8List> Function();
 
 /// The toast for a picture that did not reach the gallery.
 String gallerySaveErrorText(String code) => switch (code) {
-  'permission' => appL10n.chatImageStorageDenied,
+  'permission' => wordsForIos ? appL10n.iosPhotosDenied : appL10n.chatImageStorageDenied,
   'unsupported' => appL10n.chatImageCannotSave,
   'download' => appL10n.chatImageDownloadFailed,
   _ => appL10n.chatImageSaveFailed,
@@ -43,10 +44,11 @@ Future<bool> saveImageToGallery(BuildContext context, ImageBytes load, {String? 
     failure = 'failed';
   }
   if (failure == null) {
-    HapticFeedback.lightImpact();
+    Feel.tap();
     messenger?.showBriefNotice(l10n.chatImageSavedToPhotos);
     return true;
   }
+  if (failure == 'cancelled') return false;
   messenger
     ?..hideCurrentSnackBar()
     ..showSnackBar(

@@ -1,6 +1,5 @@
 package io.github.ccch1mneyyy.dsh_app.phone
 
-import io.github.ccch1mneyyy.dsh_app.phone.background.BackgroundResourceJournal
 import io.github.ccch1mneyyy.dsh_app.phone.skills.PhoneSkillReplaySelections
 import io.github.ccch1mneyyy.dsh_app.phone.skills.PhoneSkillRoute
 import io.github.ccch1mneyyy.dsh_app.phone.skills.PhoneSkillDrafts
@@ -44,10 +43,13 @@ class PhoneTaskSessionsTest {
     @Volatile private var cancelScope: (PhoneTaskSessions.Task, PhoneTasks.Snapshot) -> Unit = { task, state ->
         if (state.stopped) task.activeWorker?.interruptCurrent(task.tasks)
     }
+    @Volatile private var enabled = true
+    @Volatile private var locked = false
+    @Volatile private var beforeRecoveryRead: () -> Unit = {}
     private val env = object : PhoneEnv {
-        override fun enabled() = true
+        override fun enabled() = enabled
         override fun policies() = PhonePolicies()
-        override fun isLocked() = false
+        override fun isLocked() = locked
         override fun gate() = object : UserGate {
             override fun confirm(request: ConfirmRequest) = this@PhoneTaskSessionsTest.confirm(request)
             override fun handoff(reason: String, timeoutMs: Long) = HandoffResult.STOP
@@ -85,12 +87,19 @@ class PhoneTaskSessionsTest {
     private val legacyCore = PhoneCore(env, legacy, ActionLog(), worker)
     private var journalBytes: String? = null
     @Volatile private var journalCommit: (String) -> Boolean = { journalBytes = it; true }
-    @Volatile private var recoveryAdmission: () -> String? = { null }
+    private var skillEpoch: Long? = null
+    private var completeSkill: (PhoneTasks.Owner, Long, String) -> Boolean = { _, _, _ -> false }
     private val journal = PhoneTaskJournal({ journalBytes }, { journalCommit(it) })
     // Deadline reads must not trip the Tasks.begin barrier used by the reserved-successor test.
     private val sessions = PhoneTaskSessions(time::get, ids::incrementAndGet,
         { tasks, _ -> PhoneCore(env, tasks, ActionLog(), worker) }, legacy, legacyCore, { changed() }, settleResources = { cleanup(it) }, dispatchCleanup = { cleanupDispatch(it) }, cancelScope = { task, state -> cancelScope(task, state) },
-        journal = journal, recoveryAdmission = { recoveryAdmission() },
+        journal = journal,
+        screenRecoveryReady = {
+            val ready = env.enabled() && !env.isLocked()
+            beforeRecoveryRead()
+            ready
+        },
+        startSkillScope = { _, _, _ -> skillEpoch }, completeSkillScope = { owner, epoch, result -> completeSkill(owner, epoch, result) },
         prepareBackground = { _, _ -> backgroundPreparations.incrementAndGet(); null },
         createBackgroundWorker = { SerialWorker("session-background", time::get) { false }.also { backgroundWorkers += it } })
     private fun admit(session: String?, run: String = "1") = sessions.admit(session?.let { PhoneCaller(it, run, "call", runLifecycle = 1) })
@@ -121,6 +130,328 @@ class PhoneTaskSessionsTest {
             assertTrue(sessions.run(admit("A"), PhoneToolCatalog.APPS, emptyMap()).isError)
             assertEquals(true, sessions.callerCapability()["modernSeen"])
         } finally { sessions.releaseSelfCheck(lease) }
+    }
+
+    @Test fun coldStopAllInvalidatesOldAdmissionAndPromptWithoutAStoppedEdgeOrHold() {
+        val prompt = checkNotNull(legacy.beforeTaskOwner())
+        val queued = admit(null)
+        val notices = mutableListOf<PhoneTasks.Snapshot>()
+        legacy.addListener { notices += it }
+        sessions.stopAll("screen off")
+        assertFalse(legacy.isCurrent(prompt))
+        assertFalse(legacy.isStopped())
+        assertTrue(notices.isNotEmpty())
+        assertTrue(notices.none { it.stopped })
+        assertTrue(sessions.snapshot().none { it["stopped"] == true })
+        assertTrue(sessions.run(queued, PhoneToolCatalog.APPS, emptyMap()).isError)
+        assertEquals(0L, legacy.snapshot().id)
+        assertFalse(invoke(null).isError) // No 30-second delay for a genuinely new admission.
+    }
+
+    @Test fun stopAllFencesAnUnstartedModernCallWithoutPoisoningItsSession() {
+        val queued = admit("A")
+        val record = task("A")
+        val before = record.tasks.snapshot()
+        sessions.stopAll("screen off")
+        assertTrue(record.tasks.snapshot().lifecycle > before.lifecycle)
+        assertFalse(record.tasks.isStopped())
+        assertFalse(record.stopped)
+        assertTrue(sessions.run(queued, PhoneToolCatalog.APPS, emptyMap()).isError)
+        assertEquals(0L, record.tasks.snapshot().id)
+        assertFalse(invoke("A").isError)
+        assertFalse(invoke("A", "2").isError)
+    }
+
+    @Test fun stopAllDoesNotFenceAFinishedSessionsNextRunOrReopenItsEndedRun() {
+        assertFalse(invoke("A").isError)
+        end("A")
+        val finished = task("A")
+        assertFalse(finished.tasks.snapshot().active)
+        sessions.stopAll("screen off")
+        assertFalse(finished.tasks.isStopped())
+        assertFalse(finished.stopped)
+        assertTrue(invoke("A").isError) // The exact host run-end fence is still permanent.
+        assertFalse(invoke("A", "2").isError)
+    }
+
+    @Test fun stopAllEndsAnIdleProjectedLegacyScopeWithoutHoldingOrKeepingItsApprovals() {
+        assertFalse(invoke(null).isError)
+        val oldOwner = checkNotNull(legacy.activeOwner())
+        legacy.approve("example.app"); legacy.waive()
+        time.addAndGet(legacy.idleMs + 1)
+        assertFalse(legacy.snapshot().active)
+        assertTrue(legacy.isActive)
+        sessions.stopAll("screen off")
+        assertFalse(legacy.isActive)
+        assertFalse(legacy.isStopped())
+        assertFalse(legacy.isCurrent(oldOwner))
+        assertFalse(legacy.isApproved("example.app"))
+        assertFalse(legacy.isWaived)
+        assertEquals(0, journalCount())
+        assertFalse(invoke(null).isError)
+        assertNotEquals(oldOwner.taskId, legacy.snapshot().id)
+    }
+
+    @Test fun stopAllStillStopsAPausedTaskEvenBeyondItsIdleTimeout() {
+        assertFalse(invoke(null).isError)
+        legacy.setPaused(true)
+        time.addAndGet(legacy.idleMs + 1)
+        sessions.stopAll("screen off")
+        assertFalse(legacy.isPaused)
+        assertTrue(legacy.isStopped())
+        assertTrue(invoke(null).isError)
+    }
+
+    @Test fun repeatedAmbientStopDoesNotRenewAnInactiveTasksExistingHold() {
+        assertFalse(invoke(null).isError)
+        sessions.stopAll("first stop")
+        val stoppedEpoch = legacy.admissionEpoch()
+        time.addAndGet(legacy.stopHoldMs / 2)
+        sessions.stopAll("second screen-off receiver")
+        assertTrue(legacy.admissionEpoch() > stoppedEpoch)
+        assertTrue(legacy.isStopped())
+        assertEquals("first stop", legacy.snapshot().stopReason)
+        time.addAndGet(legacy.stopHoldMs - legacy.stopHoldMs / 2)
+        assertFalse(legacy.isStopped())
+        assertFalse(invoke(null).isError)
+    }
+
+    @Test fun environmentStopFencesLaterRunsOnlyUntilTheRunEnds() {
+        assertFalse(invoke("A").isError)
+        val record = task("A")
+        sessions.stopAll("screen off")
+        time.addAndGet(record.tasks.stopHoldMs + 1)
+        assertFalse(record.tasks.isStopped())
+        assertTrue(invoke("A", "2").isError) // 本轮还没结束：新调用被拒。
+        end("A") // host 结束本轮：停止只作用于被停的那一轮。
+        assertFalse(invoke("A", "2").isError)
+    }
+
+    @Test fun unlockedScreenStopAdmitsOnlyANewRunAndNeverRevivesOldAdmissionsOrGrants() {
+        assertFalse(invoke("A").isError)
+        val old = task("A")
+        val owner = checkNotNull(old.tasks.activeOwner())
+        old.tasks.approve("example.app"); old.tasks.waive()
+        val queued = admit("A")
+        val cold = admit("A", "cold")
+        sessions.stopAll("screen off", PhoneTasks.StopSource.SCREEN_OFF)
+        assertTrue(invoke("A", "2").isError) // Old admitted calls have not drained.
+        assertTrue(sessions.run(queued, PhoneToolCatalog.APPS, emptyMap()).isError)
+        assertTrue(sessions.run(cold, PhoneToolCatalog.APPS, emptyMap()).isError)
+        assertFalse(invoke("A", "2").isError)
+        assertTrue(old.stopped); assertTrue(task("A", "cold").stopped)
+        assertTrue(invoke("A").isError); assertTrue(invoke("A", "cold").isError)
+        assertFalse(old.tasks.isCurrent(owner))
+        assertFalse(old.tasks.confirmIfCurrent(owner, pkg = "late.app", waiveTask = true))
+        assertFalse(old.tasks.systemDispatch(owner).commitStart())
+        assertFalse(old.tasks.isApproved("late.app"))
+        assertFalse(old.tasks.isApproved("example.app")); assertFalse(old.tasks.isWaived)
+        val fresh = task("A", "2")
+        assertFalse(fresh.tasks.isApproved("example.app")); assertFalse(fresh.tasks.isWaived)
+        end("A") // A late old host end cannot finish or stop the successor.
+        assertTrue(fresh.tasks.snapshot().active)
+        assertFalse(invoke("A", "2").isError)
+    }
+
+    @Test fun screenRecoveryRequiresActualEnabledUnlockedAndAnUnseenNonEndedRun() {
+        assertFalse(invoke("A").isError)
+        sessions.stopAll("screen off", PhoneTasks.StopSource.SCREEN_OFF)
+        locked = true
+        assertTrue(invoke("A", "2").isError)
+        locked = false; enabled = false
+        assertTrue(invoke("A", "2").isError)
+        enabled = true
+        end("A", "already-ended")
+        assertTrue(invoke("A", "already-ended").isError)
+        end("A") // Host end: the next run starts fresh.
+        assertFalse(invoke("A", "2").isError)
+        assertTrue(invoke("A").isError)
+    }
+
+    @Test fun aReadySampleFromBeforeScreenOffCannotClearTheNewStopFence() {
+        assertFalse(invoke("A").isError)
+        val sampled = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        beforeRecoveryRead = {
+            beforeRecoveryRead = {}
+            sampled.countDown()
+            check(release.await(2, TimeUnit.SECONDS))
+        }
+        val raced = pool.submit<PhoneTaskSessions.Admission> { admit("A", "2") }
+        try {
+            check(sampled.await(2, TimeUnit.SECONDS))
+            locked = true
+            sessions.stopAll("screen off", PhoneTasks.StopSource.SCREEN_OFF)
+        } finally {
+            release.countDown()
+        }
+        val refused = raced.get(2, TimeUnit.SECONDS)
+        assertNull(refused.task)
+        assertTrue(sessions.run(refused, PhoneToolCatalog.APPS, emptyMap()).isError)
+        assertTrue(invoke("A", "2").isError)
+        locked = false
+        assertFalse(invoke("A", "2").isError)
+        assertTrue(invoke("A").isError)
+    }
+
+    @Test fun nonScreenStopRevokesRecoveryBeforeAndAfterHoldExpiry() {
+        for (boundary in listOf("user", "service", "expired")) {
+            assertFalse(invoke(boundary).isError)
+            val old = task(boundary)
+            sessions.stopAll("screen off", PhoneTasks.StopSource.SCREEN_OFF)
+            if (boundary == "expired") time.addAndGet(old.tasks.stopHoldMs + 1)
+            if (boundary == "user") assertTrue(sessions.stop(old, "user stop"))
+            else sessions.stopAll("service left", PhoneTasks.StopSource.ENVIRONMENT)
+            sessions.stopAll("second screen receiver", PhoneTasks.StopSource.SCREEN_OFF)
+            assertTrue(invoke(boundary, "2").isError)
+        }
+    }
+
+    @Test fun aPriorUserOrEnvironmentStopCannotBecomeScreenRecoverable() {
+        for (source in listOf(PhoneTasks.StopSource.USER, PhoneTasks.StopSource.ENVIRONMENT)) {
+            val session = source.name
+            assertFalse(invoke(session).isError)
+            if (source == PhoneTasks.StopSource.USER) assertTrue(sessions.stop(task(session), "user stop"))
+            else sessions.stopAll("disabled", source)
+            sessions.stopAll("screen off", PhoneTasks.StopSource.SCREEN_OFF)
+            time.addAndGet(task(session).tasks.stopHoldMs + 1)
+            sessions.stopAll("second screen receiver", PhoneTasks.StopSource.SCREEN_OFF)
+            assertTrue(invoke(session, "2").isError)
+        }
+    }
+
+    @Test fun screenRecoveryWaitsForTheActualRunningPreparationToReturn() {
+        val entered = CountDownLatch(1); val release = CountDownLatch(1)
+        lookup = { entered.countDown(); check(release.await(5, TimeUnit.SECONDS)) }
+        val running = pool.submit<ToolOutput> { invoke("A") }
+        try {
+            assertTrue(entered.await(5, TimeUnit.SECONDS))
+            sessions.stopAll("screen off", PhoneTasks.StopSource.SCREEN_OFF)
+            assertTrue(task("A").running); assertEquals(1, task("A").pending)
+            assertTrue(invoke("A", "2").isError)
+            release.countDown()
+            assertTrue(running.get(5, TimeUnit.SECONDS).isError)
+            lookup = {}
+            assertFalse(invoke("A", "2").isError)
+        } finally { release.countDown() }
+    }
+
+    @Test fun screenRecoveryWaitsForCancellationSideEffectsToFinish() {
+        assertFalse(invoke("A").isError)
+        val entered = CountDownLatch(1); val release = CountDownLatch(1)
+        cancelScope = { record, _ ->
+            if (record.sessionId == "A") { entered.countDown(); check(release.await(5, TimeUnit.SECONDS)) }
+        }
+        val stopping = pool.submit { sessions.stopAll("screen off", PhoneTasks.StopSource.SCREEN_OFF) }
+        try {
+            assertTrue(entered.await(5, TimeUnit.SECONDS))
+            assertTrue(task("A").cancelling)
+            assertTrue(invoke("A", "2").isError)
+            release.countDown(); stopping.get(5, TimeUnit.SECONDS)
+            assertFalse(invoke("A", "2").isError)
+        } finally { release.countDown() }
+    }
+
+    @Test fun screenRecoveryCannotSkipAnUnsettledCancelledSkillScope() {
+        skillEpoch = 7L
+        val completions = AtomicLong()
+        completeSkill = { _, epoch, _ -> assertEquals(7L, epoch); completions.incrementAndGet(); error("unsettled skill") }
+        assertFalse(invoke("A").isError)
+        sessions.stopAll("screen off", PhoneTasks.StopSource.SCREEN_OFF)
+        val old = task("A")
+        assertTrue(old.resourcesReleased)
+        assertTrue(old.cleanupFailed); assertFalse(checkNotNull(old.skillScope).settled)
+        assertTrue(invoke("A", "2").isError)
+        completeSkill = { _, _, _ -> completions.incrementAndGet(); true }
+        assertTrue(sessions.retryCleanup(old.tasks.snapshot().id))
+        assertTrue(checkNotNull(old.skillScope).settled)
+        assertEquals(2L, completions.get())
+        assertFalse(invoke("A", "2").isError)
+    }
+
+    @Test fun screenRecoveryWaitsForClosingPhysicalCleanupAndExplicitFailureRetry() {
+        assertFalse(invoke("A", tool = PhoneToolCatalog.SCREEN).isError)
+        val old = task("A")
+        val cleanups = mutableListOf<() -> Unit>()
+        cleanupDispatch = { cleanups += it }
+        sessions.stopAll("screen off", PhoneTasks.StopSource.SCREEN_OFF)
+        assertTrue(old.closing)
+        assertTrue(invoke("A", "2").isError)
+        cleanup = { error("unconfirmed physical release") }
+        cleanups.removeAt(0).invoke()
+        assertTrue(old.cleanupFailed); assertFalse(old.resourcesReleased)
+        assertTrue(invoke("A", "2").isError)
+        cleanupDispatch = { it() }; cleanup = {}
+        assertTrue(sessions.retryCleanup(old.tasks.snapshot().id))
+        assertFalse(invoke("A", "2").isError)
+        assertTrue(invoke("A").isError)
+    }
+
+    @Test fun screenRecoveryWaitsForJournalSettlementAndRetireDropsEligibility() {
+        assertFalse(invoke("A").isError)
+        journalCommit = { false }
+        sessions.stopAll("screen off", PhoneTasks.StopSource.SCREEN_OFF)
+        assertTrue(task("A").journalFailed)
+        assertTrue(invoke("A", "2").isError)
+        journalCommit = { journalBytes = it; true }
+        assertTrue(sessions.retryJournalStorage())
+        assertFalse(invoke("A", "2").isError)
+        sessions.stopAll("screen off again", PhoneTasks.StopSource.SCREEN_OFF)
+        sessions.retire()
+        assertFalse(invoke("A").isError) // A new launch, not recovery of an old Task.
+        assertFalse(task("A").stopped)
+    }
+
+    @Test fun stopAllExportsTheStopTimeFactWithoutAnEarlierActiveDelivery() {
+        val delivered = legacy.snapshot().toMap()
+        assertFalse(invoke(null).isError)
+        sessions.stopAll("screen off")
+        assertEquals(false, delivered["active"])
+        assertEquals(true, legacy.snapshot().toMap()["interrupted"])
+        val wire = sessions.snapshot().single { it["sessionId"] == null }
+        assertEquals(true, wire["stopped"])
+        assertEquals(true, wire["interrupted"])
+    }
+
+    @Test fun normalFinishImmediatelyBeforeStopAllDoesNotInterruptTheOldDeliveredActiveTask() {
+        assertFalse(invoke(null).isError)
+        val delivered = legacy.snapshot()
+        val record = sessions.all().single { it.sessionId == null }
+        assertNotNull(sessions.finish(record))
+        sessions.stopAll("screen off")
+        assertTrue(delivered.active)
+        assertEquals(false, legacy.snapshot().toMap()["interrupted"])
+        assertFalse(legacy.snapshot().stopped)
+        assertEquals(false, sessions.snapshot().single { it["sessionId"] == null }["interrupted"])
+    }
+
+    @Test fun idleStopAllIsNotInterruptedEvenThoughTheInternalLifetimeStillExists() {
+        assertFalse(invoke(null).isError)
+        time.addAndGet(legacy.idleMs + 1)
+        assertTrue(legacy.isActive)
+        sessions.stopAll("screen off")
+        assertFalse(legacy.snapshot().stopped)
+        assertFalse(legacy.snapshot().interrupted)
+        assertFalse(invoke(null).isError)
+        assertFalse(legacy.snapshot().interrupted)
+    }
+
+    @Test fun environmentInterruptionExpiresWithoutRemovingTheModernSessionStopFence() {
+        assertFalse(invoke("A").isError)
+        val record = task("A")
+        sessions.stopAll("first receiver")
+        assertTrue(record.tasks.snapshot().interrupted)
+        time.addAndGet(record.tasks.stopHoldMs / 2)
+        sessions.stopAll("second receiver")
+        assertTrue(record.tasks.snapshot().interrupted)
+        time.addAndGet(record.tasks.stopHoldMs - record.tasks.stopHoldMs / 2)
+        val heldSession = sessions.snapshot().single { it["sessionId"] == "A" }
+        assertEquals(true, heldSession["stopped"])
+        assertEquals(false, heldSession["interrupted"])
+        assertTrue(invoke("A", "2").isError)
+        assertTrue(sessions.resume(record))
+        assertFalse(invoke("A", "2").isError)
+        assertFalse(task("A", "2").tasks.snapshot().interrupted)
     }
 
     @Test fun stopAllCommitsEveryExistingOwnerBeforeAnyExternalCancellation() {
@@ -637,17 +968,37 @@ class PhoneTaskSessionsTest {
         assertFalse(invoke("A").isError) // ended fences belong to the retired launch only
     }
 
-    @Test fun userStopSurvivesTimeAndLaterTurnsUntilExplicitResume() {
+    @Test fun userStopOnlyFencesTheTurnItStopped() {
         invoke("A")
         val a = task("A")
         sessions.stop(a, "user")
         time.addAndGet(10 * 60_000)
+        assertTrue(invoke("A", "2").isError) // 本轮未结束，时间过去也不放行。
+        end("A")
+        assertFalse(invoke("A", "2").isError) // 下一轮恢复。
+        assertTrue(invoke("A", "1").isError) // 已结束的 run 不会被重开。
+    }
+
+    @Test fun duplicateSkillFinishForEarlierRunCannotClearSuccessorStop() {
+        assertFalse(invoke("A", "old").isError)
+        end("A", "old")
+        assertFalse(invoke("A", "new").isError)
+        assertTrue(sessions.stop(task("A", "new"), "user"))
+        assertNull(sessions.admitSkillEnd("A", "old", "completed") { true })
+        assertTrue(invoke("A", "following").isError)
+        end("A", "new")
+        assertFalse(invoke("A", "following").isError)
+    }
+
+    @Test fun exactHostEndClearsTheStopHoldAndSessionFenceForTheNextRun() {
+        assertFalse(invoke("A").isError)
+        val record = task("A")
+        assertTrue(sessions.stop(record, "user"))
+        assertTrue(record.tasks.isStopped())
         assertTrue(invoke("A", "2").isError)
         end("A")
-        assertTrue(invoke("A", "3").isError)
-        sessions.resume(a)
-        assertFalse(invoke("A", "3").isError)
-        assertTrue(invoke("A", "1").isError) // explicit resume does not reopen an ended run
+        assertFalse(record.tasks.isStopped()) // cancelPending 清掉停止 hold。
+        assertFalse(invoke("A", "2").isError)
     }
 
     @Test fun newerAdmissionRevokesOldReturnWithoutFinishingTheNewRun() {
@@ -1109,7 +1460,7 @@ class PhoneTaskSessionsTest {
             val a = task("A")
             assertEquals(a.tasks.snapshot().id, checkNotNull(request.owner).taskId)
             sessions.stop(a, "stop while confirmation pending")
-            Decision.ALLOW_ALL_FOR_TASK
+            Decision.ALLOW_APP_FOR_TASK
         }
         assertTrue(sessions.run(admit("A"), PhoneToolCatalog.TAP, mapOf("screen" to "s1", "id" to 1)).isError)
         assertEquals(0L, actions.get())
@@ -1225,15 +1576,17 @@ class PhoneTaskSessionsTest {
 
     @Test fun explicitResumeAllowsOnlyFutureCallsForTheChosenSession() {
         invoke("A"); invoke("B")
-        val a = task("A"); val b = task("B")
-        sessions.stop(a, "user A"); sessions.stop(b, "user B")
+        val b = task("B")
+        sessions.stop(task("A"), "user A"); sessions.stop(b, "user B")
         end("A")
         time.addAndGet(120_000)
-        assertTrue(invoke("A", "next").isError)
-        assertTrue(sessions.resume(a))
+        // A 的那一轮已被 host 结束：停止不再拦下一轮，已结束的旧 run 也不会重开。
         assertFalse(invoke("A", "next").isError)
-        assertTrue(invoke("A", "1").isError) // exact old run end never reopens
+        assertTrue(invoke("A", "1").isError)
+        // B 的停止还没结束：必须显式 resume 才能继续。
         assertTrue(invoke("B", "next").isError)
+        assertTrue(sessions.resume(b))
+        assertFalse(invoke("B", "next").isError)
     }
 
     @Test fun lateLegacyBodyCleanupUsesItsOldIdWithoutEndingTheNextLaunchScope() {
@@ -1434,22 +1787,31 @@ class PhoneTaskSessionsTest {
         } finally { exit.countDown() }
     }
 
-    @Test fun resourceWaitPreservesTheExactPreparedPlanThroughTheActualCoreDispatch() {
+    @Test fun resourceWaitRefreshesTheMainPlanForTheOriginalSelectedPackage() {
         assertFalse(invoke("holder", tool = PhoneToolCatalog.SCREEN).isError)
-        val prepared = TestSystemLaunch(SystemTarget.Known(appEntries.single()))
+        val selected = appEntries.single()
+        val prepared = TestSystemLaunch(SystemTarget.Known(selected))
+        val updated = AppEntry("Renamed", PhoneAppIdentity(selected.packageName, 20234))
+        val refreshed = TestSystemLaunch(SystemTarget.Known(updated))
         val preparations = AtomicLong(); val launches = AtomicLong(); val waiting = CountDownLatch(1)
-        prepareLaunch = { preparations.incrementAndGet(); time.addAndGet(5_000); prepared }
+        prepareLaunch = { app ->
+            assertEquals(selected.packageName, app.packageName)
+            val count = preparations.incrementAndGet()
+            time.addAndGet(5_000)
+            if (count == 1L) prepared else refreshed
+        }
         launch = { actual, dispatch ->
-            assertSame(prepared, actual); assertTrue(dispatch.commitStart()); launches.incrementAndGet()
+            assertSame(refreshed, actual); assertTrue(dispatch.commitStart()); launches.incrementAndGet()
             SysResult(false, "attempted once", actual.target)
         }
         changed = { if (sessions.snapshot().any { it["sessionId"] == "B" && it["waitingForApp"] != null }) waiting.countDown() }
-        val call = pool.submit<ToolOutput> { openApp("B", "example.app", background = false) }
+        val call = pool.submit<ToolOutput> { openApp("B", selected.label, background = false) }
         assertTrue(waiting.await(5, TimeUnit.SECONDS)); assertEquals(1L, preparations.get()); assertEquals(0L, launches.get())
         assertEquals(0L, sessions.snapshot().single { it["sessionId"] == "B" }["waitingForMs"]) // PM time is not resource-wait time.
+        appEntries = listOf(updated, AppEntry(selected.label, PhoneAppIdentity("other.app", 30345)))
         end("holder")
         assertTrue(call.get(5, TimeUnit.SECONDS).text.contains("attempted once"))
-        assertEquals(1L, preparations.get()); assertEquals(1L, launches.get())
+        assertEquals(2L, preparations.get()); assertEquals(1L, launches.get())
     }
 
     @Test fun appAliasesUseBothPackageAndFullUidAndPublishOnlyTheRequestersOwnPackage() {
@@ -1590,10 +1952,12 @@ class PhoneTaskSessionsTest {
         } finally { bodyExit.countDown(); cleanupExit.countDown() }
     }
 
-    @Test fun chooserHasNoInventedKnownIdentityAndDispatchesItsOriginalPlanOnce() {
+    @Test fun chooserHasNoInventedKnownIdentityAndIsNotConfirmedAgain() {
         assertFalse(invoke("holder", tool = PhoneToolCatalog.SCREEN).isError)
         val chooser = TestSystemLaunch(SystemTarget.UserChoice, "url")
         val prepared = AtomicLong(); val started = AtomicLong(); val waiting = CountDownLatch(1)
+        val confirmations = AtomicLong()
+        confirm = { confirmations.incrementAndGet(); Decision.ALLOW_ONCE }
         prepareUrl = { prepared.incrementAndGet(); chooser }
         launch = { plan, dispatch ->
             assertSame(chooser, plan); assertTrue(dispatch.commitStart()); started.incrementAndGet()
@@ -1605,62 +1969,8 @@ class PhoneTaskSessionsTest {
         assertEquals(mapOf("kind" to "unknown"), sessions.snapshot().single { it["sessionId"] == "B" }["waitingForApp"])
         end("holder")
         assertTrue(b.get(5, TimeUnit.SECONDS).text.contains("chooser attempted"))
-        assertEquals(1L, prepared.get()); assertEquals(1L, started.get())
+        assertEquals(2L, prepared.get()); assertEquals(0L, confirmations.get()); assertEquals(1L, started.get())
         assertTrue(task("B").holdsUnknownApp); assertTrue(task("B").heldApps.isEmpty())
-    }
-
-
-    @Test fun oldPhysicalRecoveryBlocksMainBackgroundAndAppsBeforeBeginOrPreparation() {
-        val lookups = AtomicLong(); val reads = AtomicLong()
-        lookup = { lookups.incrementAndGet() }; observe = { reads.incrementAndGet() }
-        recoveryAdmission = { BackgroundResourceJournal.REFUSAL }
-        val calls = listOf(
-            Triple("main", PhoneToolCatalog.SCREEN, emptyMap<String, Any?>()),
-            Triple("background", PhoneToolCatalog.SCREEN, mapOf<String, Any?>("background" to true)),
-            Triple("apps", PhoneToolCatalog.APPS, emptyMap<String, Any?>()),
-            Triple("open", PhoneToolCatalog.OPEN, mapOf<String, Any?>("app" to "example.app")),
-        )
-        for ((session, tool, args) in calls) {
-            val output = sessions.run(admit(session), tool, args)
-            assertTrue(output.isError); assertEquals(BackgroundResourceJournal.REFUSAL, output.text)
-            assertEquals(0L, task(session).tasks.snapshot().id)
-        }
-        assertEquals(0L, lookups.get()); assertEquals(0L, reads.get())
-        assertEquals(0L, actions.get()); assertEquals(0, journalCount())
-    }
-
-    @Test fun logicalAcknowledgementDoesNotBypassTheIndependentPhysicalAdmission() {
-        val old = PhoneTaskJournal({ journalBytes }, { journalBytes = it; true },
-            "00000000-0000-4000-8000-000000000001")
-        old.load()
-        val previousTasks = PhoneTasks(clock = ::taskClock, idSource = ids::incrementAndGet)
-        val begin = previousTasks.begin() as PhoneTasks.Begin.Go
-        assertTrue(old.mark(old.record(begin.owner)))
-        journal.load()
-        assertTrue(journal.acknowledge(journal.status()["batchToken"] as String))
-        recoveryAdmission = { BackgroundResourceJournal.REFUSAL }
-        val output = invoke("after-ack")
-        assertTrue(output.isError); assertEquals(BackgroundResourceJournal.REFUSAL, output.text)
-        assertEquals(0L, task("after-ack").tasks.snapshot().id)
-        recoveryAdmission = { null }
-        assertFalse(invoke("new-after-physical-proof").isError)
-    }
-
-    @Test fun currentProcessPhysicalRecordDoesNotGloballyBlockAnotherCall() {
-        val physical = BackgroundResourceJournal({ null }, { true },
-            "00000000-0000-4000-8000-000000000002")
-        assertTrue(physical.load())
-        val birth = BackgroundResourceJournal.Birth(
-            "00000000-0000-4000-8000-000000000003",
-            "00000000-0000-4000-8000-000000000004", 123, 2000, 1L, 2L)
-        assertTrue(physical.mark(physical.record(
-            "00000000-0000-4000-8000-000000000005", "task", birth, "portrait")))
-        assertEquals("clear", physical.status().state)
-        recoveryAdmission = {
-            if (physical.status().state == "clear") null else BackgroundResourceJournal.REFUSAL
-        }
-        assertFalse(invoke("current-process").isError)
-        assertTrue(task("current-process").tasks.snapshot().active)
     }
 
 

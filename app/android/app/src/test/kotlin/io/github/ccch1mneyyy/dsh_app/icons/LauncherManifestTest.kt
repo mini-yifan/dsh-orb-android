@@ -58,9 +58,12 @@ class LauncherManifestTest {
 
     @Test fun thePhoneShowsTheAppAsDshOrb() {
         val app = manifest().children("application").single()
-        assertEquals("DSH Orb", app.getAttribute("android:label"))
+        // The name comes from build.gradle.kts: DSH Orb, or DSH Orb 测试 for a side test build.
+        assertEquals("\${appLabel}", app.getAttribute("android:label"))
+        val gradle = File("build.gradle.kts").readText()
+        assertTrue(gradle.contains("manifestPlaceholders[\"appLabel\"] = if (sideBuild) \"DSH Orb 测试\" else \"DSH Orb\""))
         // Notification titles say the same name.
-        assertEquals(app.getAttribute("android:label"), AppStrings.APP_NAME)
+        assertEquals("DSH Orb", AppStrings.APP_NAME)
         // Launcher entries, Recents and the share sheet all take the application's label.
         for (element in app.children("activity") + app.children("activity-alias")) {
             assertEquals(element.getAttribute("android:name"), "", element.getAttribute("android:label"))

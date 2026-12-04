@@ -1,4 +1,6 @@
-// Portions derived from PiPilot (https://github.com/CikeSeven/pi_pilot), MIT, Copyright (c) 2026 CikeSeven. See THIRD_PARTY_NOTICES.md.
+// SPDX-FileCopyrightText: 2026 CikeSeven
+// SPDX-License-Identifier: MIT
+// See THIRD_PARTY_NOTICES.md.
 // Local changes: chrome-tier glass with a 28 radius; a solid primary send
 // key; model picking lives in the header chip; one send action, since DSH
 // queues prompts sent mid-turn.
@@ -11,15 +13,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
+import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
 import '../common/expand_reveal.dart';
 import '../common/smooth_size.dart';
+import '../fx/voice_glow/voice_beam.dart';
 import '../pets/pet_perch.dart';
 import '../settings/voice_settings_page.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'voice/voice_controller.dart';
 import 'voice/voice_widgets.dart';
+import 'widgets/quote_chip.dart' show ClosingTrayChild;
 
 /// The editor's line height, as a multiple of its font size.
 const _lineHeight = 1.45;
@@ -44,6 +49,7 @@ class Composer extends StatefulWidget {
     required this.onSend,
     required this.onStop,
     this.focusNode,
+    this.groupId = EditableText,
     this.busy = false,
     this.stopping = false,
     this.sessionReady = true,
@@ -57,13 +63,20 @@ class Composer extends StatefulWidget {
     this.placeholder,
     this.waiting = false,
     this.waitHint,
+    this.modeLabel,
     this.onContentInserted,
     this.maxLines = 6,
     this.hardwareEnterSends = false,
+    this.sendWhenEmpty = false,
+    this.emptySendLabel,
+    this.sendSound = true,
   });
 
   final TextEditingController controller;
   final FocusNode? focusNode;
+
+  /// The text field and its attached controls share this tap region.
+  final Object groupId;
 
   /// 已连上 DSH。没连上时可以先打字,但发不出去。
   final bool connected;
@@ -117,6 +130,9 @@ class Composer extends StatefulWidget {
   /// plain one.
   final String? waitHint;
 
+  /// Persistent send intent, separate from the placeholder that typing hides.
+  final String? modeLabel;
+
   /// Images from the keyboard (screenshots, stickers); null takes none.
   final ValueChanged<KeyboardInsertedContent>? onContentInserted;
 
@@ -125,6 +141,16 @@ class Composer extends StatefulWidget {
 
   /// Opt-in physical Enter-to-send; never changes the software IME action.
   final bool hardwareEnterSends;
+
+  /// An empty box sends too (the tavern: the character speaks next). The key
+  /// is drawn quietly then, and labelled [emptySendLabel]; the mic, when
+  /// there is one, still comes first.
+  final bool sendWhenEmpty;
+  final String? emptySendLabel;
+
+  /// The send key plays the send sound with its haptic. Off where the page plays it itself, only
+  /// once something really goes (the work chat: not for a slash command or an @ pick).
+  final bool sendSound;
 
   /// Shown beside the keys while the field is being typed in: the capsule opens into a
   /// rounded rectangle, the text on a line of its own and the keys and this in a row
@@ -160,6 +186,13 @@ const double _fontSize = 15.0;
 
 class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin {
   Duration? _lastEscape;
+  // Keep the editor and its input connection when the footer changes the layout.
+  final _fieldKey = GlobalKey();
+  late final _draftEmpty = ValueNotifier(widget.controller.text.trim().isEmpty);
+
+  void _draftChanged() {
+    _draftEmpty.value = widget.controller.text.trimLeft().isEmpty;
+  }
 
   // One value for everything that moves when the composer opens: the corners, the text's
   // width, the height, the keys and the footer's fade. One motion, not several in step.
@@ -209,18 +242,15 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
     WidgetsBinding.instance.addPostFrameCallback((_) => _syncOpen());
   }
 
-  /// The last tray shown: it stays while the tray folds away.
-  late Widget? _tray = widget.tray;
-
   void _send() {
     if (!widget.connected || !widget.sessionReady || widget.busy) return;
-    HapticFeedback.lightImpact();
+    Feel.moment(Haptic.send, widget.sendSound ? Cue.send : null);
     widget.onSend();
   }
 
   void _stop() {
     if (!widget.connected || !widget.sessionReady || widget.busy || widget.stopping) return;
-    HapticFeedback.mediumImpact();
+    Feel.moment(Haptic.stopped, Cue.stopped);
     widget.onStop();
   }
 
@@ -244,7 +274,7 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
         (widget.hardwareEnterSends && !keys.isShiftPressed && !keys.isAltPressed);
     if (sendEnter && (key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.numpadEnter)) {
       if (event is KeyRepeatEvent) return KeyEventResult.handled;
-      final draft = widget.controller.text.trim().isNotEmpty || widget.hasAttachments;
+      final draft = widget.controller.text.trim().isNotEmpty || widget.hasAttachments || widget.sendWhenEmpty;
       final dictating = widget.voice?.active ?? false;
       if (draft && widget.connected && !widget.busy && !dictating) _send();
       return KeyEventResult.handled;
@@ -270,6 +300,7 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
   @override
   void initState() {
     super.initState();
+    widget.controller.addListener(_draftChanged);
     widget.voice?.onMessage = _voiceMessage;
     widget.focusNode?.addListener(_focusChanged);
   }
@@ -277,6 +308,11 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
   @override
   void didUpdateWidget(Composer oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_draftChanged);
+      widget.controller.addListener(_draftChanged);
+      _draftChanged();
+    }
     if (oldWidget.sessionReady != widget.sessionReady ||
         oldWidget.connected != widget.connected ||
         oldWidget.running != widget.running ||
@@ -286,7 +322,6 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
         oldWidget.stopping != widget.stopping) {
       _lastEscape = null;
     }
-    _tray = widget.tray ?? _tray;
     if (oldWidget.focusNode != widget.focusNode) {
       oldWidget.focusNode?.removeListener(_focusChanged);
       widget.focusNode?.addListener(_focusChanged);
@@ -305,6 +340,8 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
 
   @override
   void dispose() {
+    widget.controller.removeListener(_draftChanged);
+    _draftEmpty.dispose();
     widget.focusNode?.removeListener(_focusChanged);
     _openController.dispose();
     if (widget.voice?.onMessage == _voiceMessage) {
@@ -355,6 +392,8 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
     final textPad = math.max(4.0, (_keySize - line) / 2);
     final voice = widget.voice;
     voice?.ensureFresh();
+    final themeStyle = DshThemeStyle.of(context);
+    final themeHint = themeStyle.localized(themeStyle.components.composerHint);
 
     // The chat page's pet stands on the composer's top edge (outside a pet
     // stage this is a plain pass-through).
@@ -363,15 +402,18 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
       child: _ComposerGlass(
         open: widget.footer == null ? null : _open,
         child: ListenableBuilder(
-          listenable: Listenable.merge([widget.controller, ?voice]),
+          // The editor listens to text, selection and composing changes itself.
+          // Its surrounding controls only need the draft's empty/nonempty edge.
+          listenable: Listenable.merge([_draftEmpty, ?voice]),
           builder: (context, _) {
-            final value = widget.controller.value;
             final phase = voice?.phase ?? VoicePhase.idle;
             final dictating = phase == VoicePhase.listening || phase == VoicePhase.transcribing;
-            final empty = value.text.trim().isEmpty && !widget.hasAttachments;
+            final empty = _draftEmpty.value && !widget.hasAttachments;
             final showStop = widget.running && empty && !dictating;
             final showMic = !dictating && !showStop && empty && !widget.busy && (voice?.available ?? false);
-            final enabled = !widget.busy && widget.connected && widget.sessionReady && (showStop || !empty);
+            final enabled =
+                !widget.busy && widget.connected && widget.sessionReady && (showStop || !empty || widget.sendWhenEmpty);
+            final emptySend = empty && widget.sendWhenEmpty && !showStop && !showMic && !dictating;
             final waiting = widget.waiting || widget.waitHint != null;
             final hint = switch (phase) {
               VoicePhase.listening => l10n.chatListeningEllipsis,
@@ -384,7 +426,7 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
                     : widget.waitHint ??
                           (widget.running && !waiting
                               ? l10n.chatGeneratingSteerHint
-                              : widget.placeholder ?? l10n.chatComposerHint),
+                              : widget.placeholder ?? themeHint ?? l10n.chatComposerHint),
             };
             final leading = dictating
                 ? VoiceCancelKey(key: const ValueKey('voice-cancel'), onPressed: voice!.cancel)
@@ -420,6 +462,7 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
                     child: KeyedSubtree(key: ValueKey(dictating), child: leading),
                   );
             final field = Focus(
+              key: _fieldKey,
               canRequestFocus: false,
               skipTraversal: true,
               onKeyEvent: _hardwareKey,
@@ -431,6 +474,7 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
                 skipTraversal: true,
                 onKeyEvent: widget.onKeyEvent,
                 child: TextField(
+                  groupId: widget.groupId,
                   controller: widget.controller,
                   focusNode: widget.focusNode,
                   contentInsertionConfiguration: switch (widget.onContentInserted) {
@@ -470,7 +514,8 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
             final sendKey = _SendButton(
               mode: mode,
               busy: keyBusy,
-              quiet: showStop && waiting && !widget.stopping,
+              quiet: (showStop && waiting && !widget.stopping) || emptySend,
+              sendLabel: emptySend ? widget.emptySendLabel : null,
               enabled: switch (mode) {
                 _KeyMode.mic => true,
                 _KeyMode.stopVoice => phase == VoicePhase.listening,
@@ -533,9 +578,20 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (widget.modeLabel case final label?)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(_keyGap, 2, _keyGap, _keyGap),
+                    child: Text(
+                      label,
+                      style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                    ),
+                  ),
                 ExpandReveal(
                   open: widget.tray != null,
-                  child: Padding(padding: const EdgeInsets.fromLTRB(_keyGap, 2, _keyGap, _keyGap), child: _tray),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(_keyGap, 2, _keyGap, _keyGap),
+                    child: ClosingTrayChild(widget.tray),
+                  ),
                 ),
                 // A new line grows the glass instead of popping it: anchored
                 // at the bottom, where the caret and the keys stay put.
@@ -550,13 +606,35 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
                   ),
               ],
             );
-            // Dictating: the pet steps away from the voice controls.
+            final padded = Padding(
+              padding: EdgeInsets.fromLTRB(leading == null ? 18 : _keyGap, _keyGap, _keyGap, _keyGap),
+              child: content,
+            );
+            // Dictating: the pet steps away from the voice controls, and a soft light
+            // (Libraries.dev Voice) rises from the glass's bottom edge with the voice,
+            // under the text and keys.
             return PetCover(
               active: dictating,
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(leading == null ? 18 : _keyGap, _keyGap, _keyGap, _keyGap),
-                child: content,
-              ),
+              child: voice == null
+                  ? padded
+                  : Stack(
+                      children: [
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: VoiceBeam(
+                              active: dictating,
+                              level: voice.level,
+                              levelScale: voice.engine == VoiceEngine.system
+                                  ? VoiceLevelScale.linear
+                                  : VoiceLevelScale.playback,
+                              borderRadius: widget.footer != null && _open.value > 0.5 ? AppShape.lg : AppShape.xl,
+                              child: const SizedBox.expand(),
+                            ),
+                          ),
+                        ),
+                        padded,
+                      ],
+                    ),
             );
           },
         ),
@@ -578,12 +656,55 @@ class _ComposerGlass extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final open = this.open;
-    if (open == null) return GlassSurface(tier: GlassTier.chrome, borderRadius: AppShape.radiusXl, child: child);
+    final themeStyle = DshThemeStyle.of(context);
+    final closedRadius = themeStyle.pack == null
+        ? AppShape.radiusXl
+        : BorderRadius.all(Radius.circular(themeStyle.composerRadius));
+    final openedRadius = themeStyle.pack == null
+        ? _opened
+        : themeStyle.scaledBorderRadius(AppShape.lg);
+    final scheme = Theme.of(context).colorScheme;
+    final GlassStyle? variantStyle = switch (themeStyle.components.composerStyle) {
+      ThemeComposerStyle.floatingGlass => null,
+      ThemeComposerStyle.solidPaper => GlassStyle(
+        fill: scheme.surfaceContainerLowest,
+        fallbackFill: scheme.surfaceContainerLowest,
+        hairline: scheme.outlineVariant,
+        hairlineWidth: themeStyle.borderWidth.clamp(0.5, 2.5),
+        rim: Colors.transparent,
+      ),
+      ThemeComposerStyle.outlined => GlassStyle(
+        fill: scheme.surface.withValues(alpha: 0.92),
+        fallbackFill: scheme.surface,
+        hairline: scheme.outline,
+        hairlineWidth: themeStyle.borderWidth.clamp(1.0, 2.5),
+        rim: Colors.transparent,
+      ),
+    };
+    final fill = themeStyle.composerFill;
+    final border = themeStyle.composerBorder;
+    final overrideStyle = fill == null && border == null
+        ? variantStyle
+        : (variantStyle ?? DshSurfaces.of(context).chrome).copyWith(
+            fill: fill,
+            // Without blur the fill has to be opaque: flattened onto the page.
+            fallbackFill: fill == null ? null : Color.alphaBlend(fill, scheme.surface),
+            hairline: border,
+          );
+    if (open == null) {
+      return GlassSurface(
+        tier: GlassTier.chrome,
+        style: overrideStyle,
+        borderRadius: closedRadius,
+        child: child,
+      );
+    }
     return AnimatedBuilder(
       animation: open,
       builder: (context, child) => GlassSurface(
         tier: GlassTier.chrome,
-        borderRadius: BorderRadius.lerp(AppShape.radiusXl, _opened, open.value),
+        style: overrideStyle,
+        borderRadius: BorderRadius.lerp(closedRadius, openedRadius, open.value),
         child: child,
       ),
       child: child,
@@ -767,9 +888,13 @@ class _SendButton extends StatefulWidget {
     required this.onTap,
     this.onLongPress,
     this.quiet = false,
+    this.sendLabel,
   });
 
   final _KeyMode mode;
+
+  /// In place of 发送, for what sending does just now.
+  final String? sendLabel;
 
   /// Drawn like the mic key (something else on screen is primary).
   final bool quiet;
@@ -792,20 +917,44 @@ class _SendButtonState extends State<_SendButton> {
     final fluid = AppMotion.fluid(context);
     final enabled = widget.enabled && !widget.busy;
     final mode = widget.mode;
+    final themeStyle = DshThemeStyle.of(context);
+    final sendStyle = themeStyle.components.sendButtonStyle;
+    final inkMic = mode == _KeyMode.mic && sendStyle == ThemeSendButtonStyle.ink;
+    final tonalKey = sendStyle == ThemeSendButtonStyle.tonal;
+    final outlinedKey = sendStyle == ThemeSendButtonStyle.outlined;
     final mic = mode == _KeyMode.mic || widget.quiet;
     final active = enabled || widget.busy;
-    final bg = mic
+    final bg = inkMic
+        ? colors.onSurface
+        : mic
         ? colors.onSurface.withValues(alpha: 0.06)
         : active
-        ? colors.primary
+        ? (themeStyle.sendButton ??
+              (outlinedKey
+                  ? Colors.transparent
+                  : tonalKey
+                  ? colors.primaryContainer
+                  : colors.primary))
         : colors.onSurface.withValues(alpha: 0.12);
-    final fg = mic
+    final fg = inkMic
+        ? colors.surface
+        : mic
         ? colors.onSurface
         : active
-        ? colors.onPrimary
+        ? (themeStyle.onSendButton ??
+              (outlinedKey
+                  ? colors.primary
+                  : tonalKey
+                  ? colors.onPrimaryContainer
+                  : colors.onPrimary))
         : colors.onSurface.withValues(alpha: 0.38);
+    // The outline belongs to the filled state: the mic and the disabled key keep their own look.
+    final outline = outlinedKey && !inkMic && !mic && active
+        ? BorderSide(color: colors.primary, width: 1.5)
+        : BorderSide.none;
+    final keyShape = themeStyle.keyShape;
     final (icon, size, label) = switch (mode) {
-      _KeyMode.send => (AppIcons.send, 20.0, l10n.commonSend),
+      _KeyMode.send => (AppIcons.send, 20.0, widget.sendLabel ?? l10n.commonSend),
       _KeyMode.stopRun => (AppIcons.stopGenerating, 18.0, l10n.chatStopGenerating),
       _KeyMode.mic => (AppIcons.voice, 20.0, l10n.chatVoiceInput),
       _KeyMode.stopVoice => (AppIcons.stopGenerating, 18.0, l10n.chatStopVoiceInput),
@@ -820,7 +969,7 @@ class _SendButtonState extends State<_SendButton> {
             ? null
             : () {
                 setState(() => _pressed = false);
-                HapticFeedback.mediumImpact();
+                Feel.press();
                 widget.onLongPress!();
               },
         onTapDown: enabled ? (_) => setState(() => _pressed = true) : null,
@@ -834,7 +983,14 @@ class _SendButtonState extends State<_SendButton> {
             duration: AppMotion.of(context, AppMotion.quick),
             width: _keySize,
             height: _keySize,
-            decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
+            decoration: keyShape != null
+                ? ShapeDecoration(
+                    color: bg,
+                    shape: keyShape.copyWith(side: outline),
+                  )
+                : outlinedKey
+                ? BoxDecoration(color: bg, shape: BoxShape.circle, border: Border.fromBorderSide(outline))
+                : BoxDecoration(color: bg, shape: BoxShape.circle),
             child: AnimatedSwitcher(
               duration: fluid ? AppMotion.standard : AppMotion.of(context, AppMotion.quick),
               switchInCurve: fluid ? Curves.linear : AppMotion.enter,

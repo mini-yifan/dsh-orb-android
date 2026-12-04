@@ -9,20 +9,12 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.ColorFilter
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
-import android.graphics.Rect
 import android.graphics.RectF
-import android.graphics.Color
-import android.view.HapticFeedbackConstants
-import android.widget.FrameLayout
-import android.widget.ScrollView
-import kotlin.math.abs
-import kotlin.math.exp
-import kotlin.math.roundToInt
-import kotlin.math.cos
-import kotlin.math.sin
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
@@ -38,10 +30,16 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.LinearLayout
 import android.widget.TextView
 
-/** The app's 雾蓝 surfaces and ink (app/lib/ui/theme/palette.dart), as phone/a11y/ControlOverlay.kt uses them. */
+/**
+ * The app's 雾蓝 surfaces and ink (app/lib/ui/theme/palette.dart). Cards (the bubble, 问一句's
+ * panel) wear phone control's surface (phone/a11y/OverlayLook.kt): a faint fall from [surfaceTop]
+ * to [surfaceBottom], a top [rim] of light, a [hairline] and a soft cool-ink [shadow]. On a
+ * card, [field] is what sits in it: the input, her lines in the chat, the mic key.
+ */
 internal class OverlayPalette(
     val fill: Int, val stroke: Int, val ink: Int, val muted: Int, val pressed: Int,
     val accent: Int, val onAccent: Int, val tonal: Int, val onTonal: Int, val danger: Int,
+    val surfaceTop: Int, val surfaceBottom: Int, val rim: Int, val hairline: Int, val shadow: Int, val field: Int,
 ) {
     companion object {
         private val light = OverlayPalette(
@@ -49,12 +47,16 @@ internal class OverlayPalette(
             muted = 0xFF646974.toInt(), pressed = 0xFFE7EBF4.toInt(),
             accent = 0xFF4B67B4.toInt(), onAccent = 0xFFFFFFFF.toInt(), tonal = 0xFFDEE8FF.toInt(), onTonal = 0xFF213262.toInt(),
             danger = 0xFFB3261E.toInt(),
+            surfaceTop = 0xFFFDFDFF.toInt(), surfaceBottom = 0xFFF5F7FC.toInt(), rim = 0xE6FFFFFF.toInt(),
+            hairline = 0x1F0B152D, shadow = 0x330B152D, field = 0xFFEBEEF5.toInt(),
         )
         private val dark = OverlayPalette(
             fill = 0xFF232730.toInt(), stroke = 0xFF343841.toInt(), ink = 0xFFE6E9F0.toInt(),
             muted = 0xFF9A9EA9.toInt(), pressed = 0xFF2D323C.toInt(),
             accent = 0xFF97B1F0.toInt(), onAccent = 0xFF121C34.toInt(), tonal = 0xFF2E3C5F.toInt(), onTonal = 0xFFD8E1F6.toInt(),
             danger = 0xFFFFB4AB.toInt(),
+            surfaceTop = 0xFF2C313C.toInt(), surfaceBottom = 0xFF262A34.toInt(), rim = 0x24FFFFFF,
+            hairline = 0x1AFFFFFF, shadow = 0x8C000000.toInt(), field = 0xFF383D49.toInt(),
         )
 
         fun of(context: Context): OverlayPalette =
@@ -67,7 +69,9 @@ internal fun Context.dp(v: Float): Int =
 
 /**
  * Rounded card with a small tail pointing at the pet: down when the bubble is above it, up when
- * below, sideways when beside it ([Tail]); [tailAt] is where along that edge.
+ * below, sideways when beside it ([Tail]); [tailAt] is where along that edge, from the card's
+ * own corner. Null [tail]: a plain card (问一句's panel). The card is drawn [shade] px inside its
+ * bounds on every side, the room its shadow falls into (API 28+ draws it; older ones none).
  */
 internal class BubbleBackground(
     private val palette: OverlayPalette,
@@ -75,59 +79,85 @@ internal class BubbleBackground(
     private val tailW: Float,
     val tailH: Float,
     private val strokeW: Float,
+    val shade: Float = 0f,
 ) : Drawable() {
     var tailAt = 0f
-    var tail = Tail.DOWN
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = palette.fill; style = Paint.Style.FILL }
-    private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = palette.stroke; style = Paint.Style.STROKE; strokeWidth = strokeW }
+    var tail: Tail? = Tail.DOWN
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        if (shade > 0f) setShadowLayer(shade * 0.75f, 0f, shade * 0.3f, palette.shadow)
+    }
+    private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = strokeW }
+    private val hairline = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = palette.hairline; style = Paint.Style.STROKE; strokeWidth = strokeW
+    }
     private val path = Path()
+    private val tailPath = Path()
     private val box = RectF()
+    private var shadedTop = Float.NaN
+    private var shadedBottom = Float.NaN
 
     override fun draw(canvas: Canvas) {
         val b = bounds
-        val inset = strokeW / 2
+        val inset = strokeW / 2 + shade
+        val pointing = tail
+        val t = if (pointing == null) 0f else tailH
         box.set(
-            b.left + inset + (if (tail == Tail.LEFT) tailH else 0f),
-            b.top + inset + (if (tail == Tail.UP) tailH else 0f),
-            b.right - inset - (if (tail == Tail.RIGHT) tailH else 0f),
-            b.bottom - inset - (if (tail == Tail.DOWN) tailH else 0f),
+            b.left + inset + (if (pointing == Tail.LEFT) t else 0f),
+            b.top + inset + (if (pointing == Tail.UP) t else 0f),
+            b.right - inset - (if (pointing == Tail.RIGHT) t else 0f),
+            b.bottom - inset - (if (pointing == Tail.DOWN) t else 0f),
         )
+        if (box.top != shadedTop || box.bottom != shadedBottom) {
+            // The surface falls over the card's height; the rim of light is gone a little way down.
+            fill.shader = LinearGradient(0f, box.top, 0f, box.bottom, palette.surfaceTop, palette.surfaceBottom, Shader.TileMode.CLAMP)
+            val fade = minOf(box.height() / 3, radius * 1.5f)
+            rim.shader = LinearGradient(0f, box.top, 0f, box.top + fade, palette.rim, palette.rim and 0x00FFFFFF, Shader.TileMode.CLAMP)
+            shadedTop = box.top
+            shadedBottom = box.bottom
+        }
         path.reset()
         path.addRoundRect(box, radius, radius, Path.Direction.CW)
-        val tail = Path()
-        when (this.tail) {
-            Tail.DOWN, Tail.UP -> {
-                val tx = tailAt.coerceIn(box.left + radius, maxOf(box.left + radius, box.right - radius))
-                val edge = if (this.tail == Tail.DOWN) box.bottom - inset else box.top + inset
-                val tip = if (this.tail == Tail.DOWN) box.bottom + tailH else box.top - tailH
-                tail.moveTo(tx - tailW / 2, edge)
-                tail.lineTo(tx, tip)
-                tail.lineTo(tx + tailW / 2, edge)
+        if (pointing != null) {
+            tailPath.reset()
+            val at = tailAt + shade
+            when (pointing) {
+                Tail.DOWN, Tail.UP -> {
+                    val tx = at.coerceIn(box.left + radius, maxOf(box.left + radius, box.right - radius))
+                    val edge = if (pointing == Tail.DOWN) box.bottom - strokeW else box.top + strokeW
+                    val tip = if (pointing == Tail.DOWN) box.bottom + tailH else box.top - tailH
+                    tailPath.moveTo(tx - tailW / 2, edge)
+                    tailPath.lineTo(tx, tip)
+                    tailPath.lineTo(tx + tailW / 2, edge)
+                }
+                Tail.LEFT, Tail.RIGHT -> {
+                    // A short card: the tail may start on the corners' curve, the union covers it.
+                    val ty = at.coerceIn(box.top + tailW / 2, maxOf(box.top + tailW / 2, box.bottom - tailW / 2))
+                    val edge = if (pointing == Tail.RIGHT) box.right - strokeW else box.left + strokeW
+                    val tip = if (pointing == Tail.RIGHT) box.right + tailH else box.left - tailH
+                    tailPath.moveTo(edge, ty - tailW / 2)
+                    tailPath.lineTo(tip, ty)
+                    tailPath.lineTo(edge, ty + tailW / 2)
+                }
             }
-            Tail.LEFT, Tail.RIGHT -> {
-                // A short card: the tail may start on the corners' curve, the union covers it.
-                val ty = tailAt.coerceIn(box.top + tailW / 2, maxOf(box.top + tailW / 2, box.bottom - tailW / 2))
-                val edge = if (this.tail == Tail.RIGHT) box.right - inset else box.left + inset
-                val tip = if (this.tail == Tail.RIGHT) box.right + tailH else box.left - tailH
-                tail.moveTo(edge, ty - tailW / 2)
-                tail.lineTo(tip, ty)
-                tail.lineTo(edge, ty + tailW / 2)
-            }
+            tailPath.close()
+            path.op(tailPath, Path.Op.UNION)
         }
-        tail.close()
-        path.op(tail, Path.Op.UNION)
         canvas.drawPath(path, fill)
-        canvas.drawPath(path, stroke)
+        canvas.drawPath(path, rim)
+        canvas.drawPath(path, hairline)
     }
 
     override fun setAlpha(alpha: Int) {
         fill.alpha = alpha
-        stroke.alpha = alpha
+        rim.alpha = alpha
+        hairline.alpha = (palette.hairline ushr 24) * alpha / 255
     }
 
     override fun setColorFilter(colorFilter: ColorFilter?) {
         fill.colorFilter = colorFilter
-        stroke.colorFilter = colorFilter
+        rim.colorFilter = colorFilter
+        hairline.colorFilter = colorFilter
     }
 
     @Deprecated("Deprecated in Java")
@@ -137,19 +167,22 @@ internal class BubbleBackground(
 /**
  * The bubble: one line, 「标题 · 做完了」; under it 问一句's reply (its first two lines), or a request
  * with its answers (docs/design/pets.md §2.7). Nothing else from a conversation ever shows here.
+ * The resident companion's bubble is what she says, read whole: up to [COMPANION_LINES] lines,
+ * the rest in her chat a tap away.
  */
 @SuppressLint("ViewConstructor")
 internal class BubbleView(context: Context, onTap: () -> Unit) : LinearLayout(context) {
     private val palette = OverlayPalette.of(context)
     private val bg = BubbleBackground(
         palette,
-        radius = context.dp(14f).toFloat(),
-        tailW = context.dp(12f).toFloat(),
-        tailH = context.dp(6f).toFloat(),
+        radius = context.dp(16f).toFloat(),
+        tailW = context.dp(14f).toFloat(),
+        tailH = context.dp(7f).toFloat(),
         strokeW = context.dp(1f).coerceAtLeast(1).toFloat(),
+        shade = context.dp(SHADE_DP).toFloat(),
     )
     private val padH = context.dp(14f)
-    private val padV = context.dp(8f)
+    private var padV = context.dp(8f)
     private val text = TextView(context).apply {
         textSize = 14f
         setTextColor(palette.ink)
@@ -157,6 +190,7 @@ internal class BubbleView(context: Context, onTap: () -> Unit) : LinearLayout(co
         maxLines = 1
         ellipsize = TextUtils.TruncateAt.END
     }
+    private var companion = false
 
     /** The reply's first lines, or what a request asks: under the line. */
     private val detail = TextView(context).apply {
@@ -182,13 +216,27 @@ internal class BubbleView(context: Context, onTap: () -> Unit) : LinearLayout(co
         setTail(0, Tail.DOWN)
     }
 
-    /** One line fits in 240 dp; a request with its buttons gets a little more. */
-    val maxBubbleWidth: Int get() = context.dp(if (wide) 272f else 240f)
+    /** One line fits in 240 dp; a request with its buttons, or her words, get a little more. */
+    val maxBubbleWidth: Int get() = context.dp(if (wide) 272f else if (companion) 264f else 240f)
 
     /** How far the tail reaches out of the card. */
     val tailPx: Int get() = bg.tailH.toInt()
 
+    /** The room round the card for its shadow, on every side: the window is this much larger. */
+    val shadePx: Int get() = bg.shade.toInt()
+
     fun bind(b: PetBubble) {
+        val hers = b.kind == "companion"
+        if (hers != companion) {
+            companion = hers
+            // Her words read as speech, not as a status line.
+            text.typeface = if (hers) Typeface.DEFAULT else Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            text.textSize = if (hers) 14.5f else 14f
+            text.setLineSpacing(0f, if (hers) 1.22f else 1f)
+            text.maxLines = if (hers) COMPANION_LINES else 1
+            padV = context.dp(if (hers) 10f else 8f)
+            setTail(bg.tailAt.toInt(), bg.tail ?: Tail.DOWN)
+        }
         text.text = b.line
         val more = b.ask?.text ?: b.detail
         detail.text = more
@@ -280,36 +328,49 @@ internal class BubbleView(context: Context, onTap: () -> Unit) : LinearLayout(co
         contentDescription = listOfNotNull(text.text, message).joinToString("\n")
     }
 
-    /** Points the tail [tail]wards, [at] px along that edge; the window grows by [tailPx] on that side. */
+    /**
+     * Points the tail [tail]wards, [at] px along that edge of the card; the card grows by [tailPx]
+     * on that side, the window by [shadePx] more on every side.
+     */
     fun setTail(at: Int, tail: Tail) {
         bg.tailAt = at.toFloat()
         bg.tail = tail
         val t = tailPx
+        val s = shadePx
         setPadding(
-            padH + (if (tail == Tail.LEFT) t else 0), padV + (if (tail == Tail.UP) t else 0),
-            padH + (if (tail == Tail.RIGHT) t else 0), padV + (if (tail == Tail.DOWN) t else 0),
+            s + padH + (if (tail == Tail.LEFT) t else 0), s + padV + (if (tail == Tail.UP) t else 0),
+            s + padH + (if (tail == Tail.RIGHT) t else 0), s + padV + (if (tail == Tail.DOWN) t else 0),
         )
         invalidate()
     }
 
-    /** The card's size, the tail left out, within [maxBubbleWidth]. */
+    /** The card's size, the tail and the shadow left out, within [maxBubbleWidth] whichever side the tail is on. */
     fun measureCard(): Pair<Int, Int> {
+        val tail = bg.tail ?: Tail.DOWN
+        val side = tail == Tail.LEFT || tail == Tail.RIGHT
+        val s = 2 * shadePx
         measure(
-            MeasureSpec.makeMeasureSpec(maxBubbleWidth, MeasureSpec.AT_MOST),
+            MeasureSpec.makeMeasureSpec(maxBubbleWidth + s + if (side) tailPx else 0, MeasureSpec.AT_MOST),
             MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
         )
-        return when (bg.tail) {
-            Tail.DOWN, Tail.UP -> measuredWidth to measuredHeight - tailPx
-            Tail.LEFT, Tail.RIGHT -> measuredWidth - tailPx to measuredHeight
+        return when (tail) {
+            Tail.DOWN, Tail.UP -> measuredWidth - s to measuredHeight - s - tailPx
+            Tail.LEFT, Tail.RIGHT -> measuredWidth - s - tailPx to measuredHeight - s
         }
     }
 
-    private companion object {
+    companion object {
+        /** The bubble's shadow falls this far round it. */
+        const val SHADE_DP = 8f
+
+        /** Her words: this many lines in the bubble, all of them in her chat. */
+        const val COMPANION_LINES = 8
+
         /** 问一句's reply: its first two lines. */
-        const val DETAIL_LINES = 2
+        private const val DETAIL_LINES = 2
 
         /** A request: up to four lines, and answered only when it fits them whole. */
-        const val ASK_LINES = 4
+        private const val ASK_LINES = 4
     }
 }
 
@@ -384,322 +445,4 @@ internal class DismissTargetView(context: Context) : View(context) {
         canvas.drawLine(c - a, c - a, c + a, c + a, cross)
         canvas.drawLine(c - a, c + a, c + a, c - a, cross)
     }
-}
-
-/** A native semicircle of accessible buttons; the pet forwards its still-owned pointer stream. */
-@SuppressLint("ViewConstructor")
-internal class PetMenuView(
-    context: Context,
-    rows: List<Row>,
-    private val onOutside: () -> Unit,
-    private val motion: () -> Boolean,
-) : FrameLayout(context) {
-    class Row(val label: String, val muted: Boolean = false, val item: PetMenuItem? = null, val shortLabel: String = label, val action: () -> Unit)
-
-    private val palette = OverlayPalette.of(context)
-    private var rows = rows
-    private val buttons = ArrayList<TextView>()
-    private val fills = ArrayList<GradientDrawable>()
-    private var geometry: PetWheelGeometry? = null
-    private var gesture: PetWheelGesture? = null
-    private var selection: Int? = null
-    private var caption: TextView? = null
-    private var amounts = FloatArray(rows.size)
-    private var reveal = 0f
-    private var lastFrame = 0L
-    private var ticking = false
-    private var closing = false
-    private var closed: (() -> Unit)? = null
-    var hosts = false
-        private set
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val arc = RectF()
-    private val visibleRect = Rect()
-
-    init {
-        clipChildren = false
-        clipToPadding = false
-        isClickable = true
-        setWillNotDraw(false)
-        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-    }
-
-    fun setRows(next: List<Row>) {
-        gesture = null
-        selection = null
-        hosts = true
-        rows = next
-        amounts = FloatArray(next.size)
-        geometry = null
-    }
-
-    fun place(g: PetWheelGeometry) {
-        geometry = g
-        alpha = if (g.list) reveal else 1f
-        caption = null
-        removeAllViews()
-        buttons.clear()
-        fills.clear()
-        val list = if (g.list) LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(context.dp(6f), context.dp(6f), context.dp(6f), context.dp(6f))
-        } else null
-        background = if (g.list) GradientDrawable().apply {
-            cornerRadius = context.dp(20f).toFloat()
-            setColor(palette.fill)
-            setStroke(context.dp(1f).coerceAtLeast(1), palette.stroke)
-        } else null
-        if (list != null) addView(ScrollView(context).apply {
-            isFillViewport = false
-            addView(list)
-        }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        for ((i, row) in rows.withIndex()) {
-            val fill = GradientDrawable().apply {
-                cornerRadius = context.dp(if (g.list) 14f else 20f).toFloat()
-                setColor(palette.fill)
-                setStroke(context.dp(1f).coerceAtLeast(1), palette.stroke)
-            }
-            val button = TextView(context).apply {
-                alpha = if (g.list) 1f else reveal
-                text = if (g.list) row.label else row.shortLabel
-                contentDescription = row.label
-                textSize = if (g.list) 15f else 11f
-                gravity = if (g.list) Gravity.CENTER_VERTICAL else Gravity.CENTER
-                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-                setTextColor(if (row.muted) palette.muted else palette.ink)
-                maxLines = if (g.list) Int.MAX_VALUE else 2
-                setPadding(context.dp(if (g.list) 14f else 3f), context.dp(4f), context.dp(if (g.list) 14f else 3f), context.dp(4f))
-                minHeight = context.dp(52f)
-                background = fill
-                if (!g.list && row.item != null) {
-                    val icon = PetWheelIcon(row.item, palette.accent, context.dp(21f))
-                    setCompoundDrawables(null, icon, null, null)
-                    compoundDrawablePadding = context.dp(3f)
-                }
-                isClickable = true
-                isFocusable = true
-                setOnClickListener { if (!closing) row.action() }
-            }
-            buttons += button
-            fills += fill
-            if (list != null) list.addView(button, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
-            else addView(button, LayoutParams(g.buttonWidth, g.buttonHeight).apply {
-                leftMargin = (g.centers[i].first - g.bounds.left - g.buttonWidth / 2f).roundToInt()
-                topMargin = (g.centers[i].second - g.bounds.top - g.buttonHeight / 2f).roundToInt()
-            })
-        }
-        if (!g.list) {
-            caption = TextView(context).apply {
-                text = AppStrings.get(context, R.string.pet_wheel_hint)
-                contentDescription = AppStrings.get(context, android.R.string.cancel)
-                textSize = 13f
-                gravity = Gravity.CENTER
-                setTextColor(palette.muted)
-                setPadding(context.dp(8f), context.dp(4f), context.dp(8f), context.dp(4f))
-                alpha = reveal
-                background = GradientDrawable().apply {
-                    cornerRadius = context.dp(18f).toFloat()
-                    setColor(palette.fill)
-                    setStroke(context.dp(1f).coerceAtLeast(1), palette.stroke)
-                }
-                setOnClickListener { if (!closing) onOutside() }
-            }.also { label ->
-                addView(label, LayoutParams(context.dp(128f), context.dp(80f)).apply {
-                    leftMargin = (g.centerX - g.bounds.left + g.direction * g.radius * 0.43f - context.dp(64f)).roundToInt()
-                    topMargin = (g.centerY - g.bounds.top - context.dp(40f)).roundToInt()
-                })
-            }
-        }
-        wake()
-    }
-
-    fun beginPointer(x: Float, y: Float) {
-        selection = null
-        gesture = PetWheelGesture(x, y, context.dp(10f).toFloat())
-        wake()
-    }
-
-    fun movePointer(x: Float, y: Float) {
-        if (closing) return
-        val g = geometry ?: return
-        val selected = gesture?.move(x, y) {
-            if (!g.list) g.hit(x, y, selection) else buttons.indexOfFirst {
-                it.getGlobalVisibleRect(visibleRect) && g.hitsVisibleRow(x, y, visibleRect.left, visibleRect.top, visibleRect.right, visibleRect.bottom)
-            }.takeIf { it >= 0 }
-        }
-        if (selection == selected) return
-        selection = selected
-        caption?.text = selected?.let { rows[it].label } ?: AppStrings.get(context, R.string.pet_wheel_hint)
-        caption?.setTextColor(if (selected != null) palette.onTonal else palette.muted)
-        if (selected != null) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-        wake()
-    }
-
-    fun endPointer(x: Float, y: Float, cancelled: Boolean) {
-        val active = gesture ?: return
-        movePointer(x, y)
-        gesture = null
-        val keepList = geometry?.list == true && active.keepListOpen(cancelled)
-        val index = active.finish(cancelled)
-        // The compact fallback may need native scrolling to reach its last rows. A stationary
-        // release hands it a new touch stream; returning after a drag still cancels normally.
-        if (keepList && !closing) return
-        if (!closing && index != null) rows.getOrNull(index)?.action?.invoke() else onOutside()
-    }
-
-    fun close(then: () -> Unit) {
-        if (closing) return
-        closing = true
-        gesture = null
-        closed = then
-        wake()
-    }
-
-    private fun wake() {
-        if (!ticking) {
-            ticking = true
-            lastFrame = SystemClock.uptimeMillis()
-            postOnAnimation(tick)
-        }
-    }
-
-    // One frame loop owns enter, lift and return. Pointer moves only change targets: no layout,
-    // Animator allocation or repeated animator cancellation at touch-sampling frequency.
-    private val tick = object : Runnable {
-        override fun run() {
-            val now = SystemClock.uptimeMillis()
-            val dt = (now - lastFrame).coerceIn(1, 40)
-            lastFrame = now
-            val fraction = if (motion()) 1f - exp(-dt / (if (closing) 28f else 42f)) else 1f
-            val goal = if (closing) 0f else 1f
-            reveal += (goal - reveal) * fraction
-            if (abs(goal - reveal) < 0.01f) reveal = goal
-            var settling = reveal != goal
-            val g = geometry
-            if (g?.list == true) alpha = reveal
-            caption?.alpha = reveal
-            for ((i, b) in buttons.withIndex()) {
-                val target = if (selection == i && !closing) 1f else 0f
-                amounts[i] += (target - amounts[i]) * fraction
-                if (abs(target - amounts[i]) < 0.005f) amounts[i] = target
-                settling = settling || amounts[i] != target
-                val amount = amounts[i]
-                b.scaleX = 1f + 0.1f * amount
-                b.scaleY = b.scaleX
-                b.alpha = if (g?.list == true) 1f else reveal
-                if (g != null && !g.list) {
-                    val dx = (g.centers[i].first - g.centerX) / g.radius
-                    val dy = (g.centers[i].second - g.centerY) / g.radius
-                    val lift = context.dp(9f) * amount - context.dp(14f) * (1f - reveal)
-                    b.translationX = dx * lift
-                    b.translationY = dy * lift
-                }
-                fills[i].setColor(blend(palette.fill, palette.tonal, amount))
-                fills[i].setStroke(context.dp(1f).coerceAtLeast(1), blend(palette.stroke, palette.accent, amount))
-                b.isSelected = selection == i
-            }
-            invalidate()
-            if (closing && reveal == 0f) {
-                ticking = false
-                val done = closed
-                closed = null
-                done?.invoke()
-            } else if (settling) postOnAnimation(this) else ticking = false
-        }
-    }
-
-    override fun onDraw(canvas: Canvas) {
-        super.onDraw(canvas)
-        val g = geometry ?: return
-        if (g.list) return
-        val cx = g.centerX - g.bounds.left
-        val cy = g.centerY - g.bounds.top
-        val r = g.radius
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = context.dp(1f).coerceAtLeast(1).toFloat()
-        paint.color = palette.stroke
-        paint.alpha = (155 * reveal).toInt()
-        arc.set(cx - r, cy - r, cx + r, cy + r)
-        canvas.drawArc(arc, if (g.side == Side.LEFT) -90f else 90f, 180f, false, paint)
-        val inner = context.dp(43f).toFloat()
-        arc.set(cx - inner, cy - inner, cx + inner, cy + inner)
-        paint.color = palette.accent
-        paint.alpha = (110 * reveal).toInt()
-        canvas.drawArc(arc, if (g.side == Side.LEFT) -70f else 110f, 140f, false, paint)
-        paint.style = Paint.Style.FILL
-        paint.alpha = 255
-    }
-
-    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        if (event.actionMasked == MotionEvent.ACTION_OUTSIDE) {
-            onOutside()
-            return true
-        }
-        return if (closing) true else super.dispatchTouchEvent(event)
-    }
-
-    override fun onDetachedFromWindow() {
-        removeCallbacks(tick)
-        ticking = false
-        closed = null
-        gesture = null
-        super.onDetachedFromWindow()
-    }
-
-    private fun blend(a: Int, b: Int, t: Float): Int = Color.rgb(
-        (Color.red(a) + (Color.red(b) - Color.red(a)) * t).roundToInt(),
-        (Color.green(a) + (Color.green(b) - Color.green(a)) * t).roundToInt(),
-        (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * t).roundToInt(),
-    )
-}
-
-/** Small, consistent stroke icons; no font glyphs or third-party UI dependency. */
-private class PetWheelIcon(private val item: PetMenuItem, color: Int, size: Int) : Drawable() {
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        this.color = color; style = Paint.Style.STROKE; strokeWidth = 1.7f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
-    }
-    private val box = RectF()
-    init { setBounds(0, 0, size, size) }
-    override fun draw(canvas: Canvas) {
-        val save = canvas.save()
-        canvas.scale(bounds.width() / 24f, bounds.height() / 24f)
-        when (item) {
-            PetMenuItem.ASK, PetMenuItem.NEW_CHAT -> {
-                box.set(3f, 4f, 21f, 18f); canvas.drawRoundRect(box, 4f, 4f, paint)
-                canvas.drawLine(7f, 18f, 5f, 21f, paint)
-                if (item == PetMenuItem.NEW_CHAT) {
-                    canvas.drawLine(8f, 11f, 16f, 11f, paint)
-                    canvas.drawLine(12f, 7f, 12f, 15f, paint)
-                }
-                else { canvas.drawPoint(8f, 11f, paint); canvas.drawPoint(12f, 11f, paint); canvas.drawPoint(16f, 11f, paint) }
-            }
-            PetMenuItem.SCREENSHOT -> {
-                box.set(3f, 6f, 21f, 21f); canvas.drawRoundRect(box, 3f, 3f, paint)
-                canvas.drawCircle(12f, 13f, 4f, paint)
-                canvas.drawLine(8f, 3f, 16f, 3f, paint)
-            }
-            PetMenuItem.STOP -> { box.set(5f, 5f, 19f, 19f); canvas.drawRoundRect(box, 3f, 3f, paint) }
-            PetMenuItem.SWITCH_HOST -> {
-                box.set(3f, 4f, 21f, 10f); canvas.drawRoundRect(box, 2f, 2f, paint)
-                box.set(3f, 14f, 21f, 20f); canvas.drawRoundRect(box, 2f, 2f, paint)
-                canvas.drawPoint(7f, 7f, paint); canvas.drawPoint(7f, 17f, paint)
-            }
-            PetMenuItem.SNOOZE -> {
-                canvas.drawArc(4f, 3f, 21f, 20f, 35f, 280f, false, paint)
-                canvas.drawArc(10f, 0f, 24f, 15f, 100f, 150f, false, paint)
-            }
-            PetMenuItem.SETTINGS -> {
-                canvas.drawCircle(12f, 12f, 6f, paint); canvas.drawCircle(12f, 12f, 2f, paint)
-                for (i in 0..7) {
-                    val a = i * Math.PI / 4
-                    canvas.drawLine(12 + 7 * cos(a).toFloat(), 12 + 7 * sin(a).toFloat(), 12 + 9 * cos(a).toFloat(), 12 + 9 * sin(a).toFloat(), paint)
-                }
-            }
-        }
-        canvas.restoreToCount(save)
-    }
-    override fun setAlpha(alpha: Int) { paint.alpha = alpha }
-    override fun setColorFilter(colorFilter: ColorFilter?) { paint.colorFilter = colorFilter }
-    @Deprecated("Deprecated in Java")
-    override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
 }

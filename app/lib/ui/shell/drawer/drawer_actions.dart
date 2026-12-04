@@ -11,6 +11,7 @@ import 'package:dsh_client/dsh_client.dart' show SessionSummary;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../feel/feel.dart';
 import '../../../l10n/l10n.dart';
 import '../../../state/drawer_view_state.dart';
 import '../../../state/connection_state.dart';
@@ -119,23 +120,19 @@ Future<void> folderActionsFlow(
       case FolderAction.edit:
         await editFolderFlow(context, ref, folder);
       case FolderAction.delete:
+        Feel.thud();
         final messenger = ScaffoldMessenger.maybeOf(context);
         final view = ref.read(drawerViewProvider.notifier);
         final removed = await view.deleteFolder(folder.id, isCurrent: owned);
         if (removed == null || !owned() || messenger == null || !messenger.mounted) return;
-        messenger.hideCurrentSnackBar();
-        final notice = messenger.showSnackBar(
-          SnackBar(
-            content: Text(appL10n.shellFolderDeleted(folder.name)),
-            persist: false,
-            action: SnackBarAction(
-              label: appL10n.shellUndo,
-              onPressed: () {
-                if (!owned()) return;
-                undo = view.restoreFolder(removed.$1, removed.$2, isCurrent: owned);
-              },
-            ),
-          ),
+        final notice = messenger.showUndoNotice(
+          appL10n.shellFolderDeleted(folder.name),
+          undoLabel: appL10n.shellUndo,
+          window: const Duration(seconds: 4),
+          onUndo: () {
+            if (!owned()) return;
+            undo = view.restoreFolder(removed.$1, removed.$2, isCurrent: owned);
+          },
         );
         await notice.closed;
         // Keep the lease through restore's own await, even if the action closes

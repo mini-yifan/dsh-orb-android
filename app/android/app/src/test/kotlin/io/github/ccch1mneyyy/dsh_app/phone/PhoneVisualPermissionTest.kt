@@ -94,14 +94,13 @@ class PhoneVisualPermissionTest {
         Fixture().use { f ->
             f.read(); assertFalse(f.tap().isError)
             assertEquals(1, f.asks.size)
-            assertTrue(f.asks[0].firstInApp); assertFalse(f.asks[0].offerTaskWaiver)
+            assertTrue(f.asks[0].firstInApp); assertTrue(f.asks[0].allowRound)
             assertTrue(f.tasks.isApproved("example.app"))
             f.read(); assertFalse(f.tap().isError)
             f.read(); assertFalse(f.tap("long").isError) // long is a write like any other
             assertEquals(1, f.asks.size); assertEquals(3, f.actions)
         }
     }
-
     /** 始终免确认 means exactly that for coordinate taps too: no card is ever shown. */
     @Test fun alwaysModeNeverAsksForCoordinates() {
         Fixture().use { f ->
@@ -112,14 +111,14 @@ class PhoneVisualPermissionTest {
         }
     }
 
-    /** 本任务免确认 offers the waiver on the first question; taking it hides the rest. */
-    @Test fun taskModeOffersWaiverOnTheFirstQuestion() {
+    /** 本任务免确认 waives the rest of the task once ALLOW_APP_FOR_TASK is chosen. */
+    @Test fun taskModeWaivesAfterRoundApproval() {
         Fixture().use { f ->
             f.policy = PhonePolicies(confirmMode = ConfirmMode.TASK)
-            f.decision = { Decision.ALLOW_ALL_FOR_TASK }
+            f.decision = { Decision.ALLOW_APP_FOR_TASK }
             f.read(); assertTrue(f.asks.isEmpty()) // no question until a write
             assertFalse(f.tap().isError)
-            assertEquals(1, f.asks.size); assertTrue(f.asks[0].offerTaskWaiver)
+            assertEquals(1, f.asks.size); assertTrue(f.asks[0].allowRound)
             f.read(); assertFalse(f.tap().isError)
             assertEquals(1, f.asks.size); assertTrue(f.tasks.isWaived)
         }
@@ -132,7 +131,7 @@ class PhoneVisualPermissionTest {
             f.policy = PhonePolicies(confirmMode = ConfirmMode.ASK, confirmEveryWritePackages = listOf("example.app"))
             f.decision = { Decision.ALLOW_ONCE }
             repeat(2) { f.read(); assertFalse(f.tap().isError) }
-            assertEquals(2, f.asks.size); assertTrue(f.asks.all { !it.firstInApp && !it.offerTaskWaiver })
+            assertEquals(2, f.asks.size); assertTrue(f.asks.all { !it.firstInApp && it.allowRound })
         }
     }
 
@@ -206,7 +205,6 @@ class PhoneVisualPermissionTest {
             assertFalse(f.accepted); assertEquals(0, f.actions)
         }
     }
-
     /** A post-action observation is a new image and goes through the same single path. */
     @Test fun returnedTextCandidateIsAcceptedOnlyAfterTheAction() {
         Fixture().use { f ->
@@ -233,6 +231,14 @@ class PhoneVisualPermissionTest {
             assertTrue(f.tap().isError); assertEquals(1, f.actions)
         }
     }
+    @Test fun alwaysAllowSkipsCoordinateConfirmationLikeAnyOtherWrite() {
+        Fixture().use { f ->
+            f.policy = PhonePolicies(alwaysAllowEnabled = true, alwaysAllowPackages = listOf("example.app"))
+            f.read(); assertFalse(f.tap().isError)
+            assertTrue(f.asks.isEmpty())
+            assertEquals(1, f.actions)
+        }
+    }
 
     @Test fun filteredImageAndLateOwnerCannotAuthorizeAnAction() {
         Fixture().use { f ->
@@ -257,6 +263,7 @@ class PhoneVisualPermissionTest {
             }
             f.read(); assertFalse(f.tap().isError)
             assertEquals(1, f.asks.size)
+            assertTrue(f.asks.last().allowRound)
             assertEquals(1, f.actions)
         }
     }

@@ -86,7 +86,7 @@ def plugin_files(plugin_dir: str) -> dict[str, bytes]:
     return files
 
 
-def read_runtime_json(rootfs: str, version: str) -> bytes:
+def read_runtime_json(rootfs: str, version: str, plugins_meta: list[dict] | None = None) -> bytes:
     """Return etc/dsh-app/runtime.json with the new runtimeVersion.
 
     Opened on its own handle: see the module docstring for why the caller's
@@ -102,7 +102,28 @@ def read_runtime_json(rootfs: str, version: str) -> bytes:
             fail("etc/dsh-app/runtime.json is not a regular file")
         document = json.loads(handle.read().decode("utf-8"))
     document["runtimeVersion"] = version
+    if plugins_meta is not None:
+        document["dshPlugins"] = plugins_meta
     return (json.dumps(document, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+
+
+def ensure_parent_dirs(
+    outgoing: tarfile.TarFile, path: str, seen_dirs: set[str], entries: dict[str, int]
+) -> None:
+    """Emit any missing ancestor directories for [path] in parent-before-child order."""
+    parts = [p for p in path.split("/")[:-1] if p]
+    prefix = ""
+    for part in parts:
+        prefix = f"{prefix}/{part}" if prefix else part
+        if prefix in seen_dirs:
+            continue
+        info = tarfile.TarInfo(prefix)
+        info.type = tarfile.DIRTYPE
+        info.mode = 0o755
+        info.mtime = EPOCH
+        outgoing.addfile(info)
+        seen_dirs.add(prefix)
+        entries["dir"] += 1
 
 
 def emit_plugin_tree(outgoing: tarfile.TarFile, prefix: str, files: dict[str, bytes],
@@ -179,6 +200,20 @@ def main() -> int:
     parser.add_argument("--plugin-sha256", required=True)
     parser.add_argument("--rootfs-path", required=True)
     parser.add_argument("--config", default="{}")
+    parser.add_argument(
+        "--extra",
+        action="append",
+        default=[],
+        metavar="ARCHIVE_PATH=LOCAL_FILE",
+        help="replace or add an archive file (repeatable)",
+    )
+    parser.add_argument(
+        "--symlink",
+        action="append",
+        default=[],
+        metavar="ARCHIVE_PATH=TARGET",
+        help="replace or add a symlink (repeatable)",
+    )
     parser.add_argument("--out", help="output tar.xz (default: overwrite --rootfs)")
     args = parser.parse_args()
 
@@ -190,12 +225,37 @@ def main() -> int:
     files = plugin_files(args.plugin_dir)
     with open(args.overlay, "rb") as handle:
         overlay = handle.read()
-    runtime_json = read_runtime_json(args.rootfs, args.version)
+    plugins_meta = [{
+        "name": args.plugin_name,
+        "version": args.plugin_version,
+        "entry": "lib/index.mjs",
+        "rootfsPath": "/" + plugin_prefix,
+        "sha256": args.plugin_sha256,
+        "config": json.loads(args.config),
+    }]
+    runtime_json = read_runtime_json(args.rootfs, args.version, plugins_meta)
 
     replaced = {"etc/dsh-app/dsh-web.patch.yml": overlay, "etc/dsh-app/runtime.json": runtime_json}
+    for spec in args.extra:
+        if "=" not in spec:
+            fail(f"--extra must be ARCHIVE_PATH=LOCAL_FILE: {spec}")
+        archive_path, local_path = spec.split("=", 1)
+        archive_path = archive_path.strip("/")
+        if not os.path.isfile(local_path):
+            fail(f"--extra file not found: {local_path}")
+        with open(local_path, "rb") as handle:
+            replaced[archive_path] = handle.read()
+
+    symlinks: dict[str, str] = {}
+    for spec in args.symlink:
+        if "=" not in spec:
+            fail(f"--symlink must be ARCHIVE_PATH=TARGET: {spec}")
+        archive_path, target = spec.split("=", 1)
+        symlinks[archive_path.strip("/")] = target
 
     source = out_path + ".tmp.tar"
-    entries = {"dir": 0, "file": 0, "symlink": 0, "other": 0}
+    entries = {"dir": 0, "file": 0, "symlink": 0}
+    seen_dirs: set[str] = set()
     total = 0
     emitted_plugin_tree = False
 
@@ -211,7 +271,21 @@ def main() -> int:
             if name == plugin_prefix or name.startswith(plugin_prefix + "/"):
                 if not emitted_plugin_tree:
                     emitted_plugin_tree = True
+                    ensure_parent_dirs(outgoing, plugin_prefix, seen_dirs, entries)
                     total += emit_plugin_tree(outgoing, plugin_prefix, files, entries)
+                    seen_dirs.add(plugin_prefix)
+                    seen_dirs.add(f"{plugin_prefix}/lib")
+                continue
+
+            sym_target = symlinks.pop(name, None)
+            if sym_target is not None:
+                info = tarfile.TarInfo(name)
+                info.type = tarfile.SYMTYPE
+                info.mode = 0o777
+                info.linkname = sym_target
+                info.mtime = EPOCH
+                outgoing.addfile(info)
+                entries["symlink"] += 1
                 continue
 
             payload = replaced.pop(name, None)
@@ -228,18 +302,23 @@ def main() -> int:
                 continue
 
             if member.isdir():
+                seen_dirs.add(name)
                 entries["dir"] += 1
             elif member.issym() or member.islnk():
                 entries["symlink"] += 1
             elif member.isfile():
                 entries["file"] += 1
             else:
-                entries["other"] += 1
+                entries["other"] = entries.get("other", 0) + 1
             total += copy_member(outgoing, archive, member)
 
         if not emitted_plugin_tree:
+            ensure_parent_dirs(outgoing, plugin_prefix, seen_dirs, entries)
             total += emit_plugin_tree(outgoing, plugin_prefix, files, entries)
+            seen_dirs.add(plugin_prefix)
+            seen_dirs.add(f"{plugin_prefix}/lib")
         for name in sorted(replaced):
+            ensure_parent_dirs(outgoing, name, seen_dirs, entries)
             payload = replaced[name]
             info = tarfile.TarInfo(name)
             info.mode = 0o644
@@ -248,6 +327,15 @@ def main() -> int:
             outgoing.addfile(info, io.BytesIO(payload))
             entries["file"] += 1
             total += len(payload)
+        for name in sorted(symlinks):
+            ensure_parent_dirs(outgoing, name, seen_dirs, entries)
+            info = tarfile.TarInfo(name)
+            info.type = tarfile.SYMTYPE
+            info.mode = 0o777
+            info.linkname = symlinks[name]
+            info.mtime = EPOCH
+            outgoing.addfile(info)
+            entries["symlink"] += 1
 
     tar_bytes = os.path.getsize(source)
     tar_sha256 = sha256_file(source)
@@ -263,14 +351,7 @@ def main() -> int:
     manifest["tarSha256"] = tar_sha256
     manifest["entries"] = entries
     manifest["uncompressedBytes"] = total
-    manifest["dshPlugins"] = [{
-        "name": args.plugin_name,
-        "version": args.plugin_version,
-        "entry": "lib/index.mjs",
-        "rootfsPath": "/" + plugin_prefix,
-        "sha256": args.plugin_sha256,
-        "config": json.loads(args.config),
-    }]
+    manifest["dshPlugins"] = plugins_meta
     with open(args.manifest, "w", encoding="utf-8") as handle:
         json.dump(manifest, handle, ensure_ascii=False, indent=2)
         handle.write("\n")
