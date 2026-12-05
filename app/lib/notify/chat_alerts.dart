@@ -239,6 +239,12 @@ String approvalText(ApprovalRequest request) {
     'edit' || 'str_replace_editor' => appL10n.stateEditFile,
     'web_fetch' => appL10n.stateOpenPage,
     'web_search' => appL10n.stateWebSearch,
+    // Cross-device operations (remote_fs_* / remote_exec) carry a host-composed
+    // 任务/设备/操作/对象 card; name the action so the notification reads right.
+    'remote_fs_write' => appL10n.stateWriteFile,
+    'remote_fs_manage' => appL10n.stateEditFile,
+    'remote_fs_copy' => appL10n.stateWriteFile,
+    'remote_exec' => appL10n.stateRunCommand,
     final name => appL10n.stateAlertUseTool(name),
   };
   final reason = snippet(
