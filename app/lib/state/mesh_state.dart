@@ -344,6 +344,77 @@ class MeshTask {
   bool get running => status == 'running' || status == 'waiting-input';
 }
 
+/// One lightweight interconnect access record (design doc §3.3). Only
+/// metadata is stored; file contents, images and credentials never are.
+class MeshAuditEntry {
+  const MeshAuditEntry({
+    required this.id,
+    required this.timestamp,
+    required this.direction,
+    required this.localDeviceName,
+    required this.peerNodeId,
+    required this.peerDeviceName,
+    required this.purpose,
+    required this.kind,
+    required this.action,
+    required this.targetSummary,
+    required this.approval,
+    required this.outcome,
+    this.actor = 'orb-agent',
+    this.bytes,
+    this.errorCode,
+    this.durationMs,
+  });
+
+  factory MeshAuditEntry.fromJson(Object? raw) {
+    final json = _record(raw);
+    return MeshAuditEntry(
+      id: _string(json['id']),
+      timestamp: _integer(json['timestamp']),
+      direction: _string(json['direction'], 'outbound'),
+      localDeviceName: _string(json['localDeviceName']),
+      peerNodeId: _string(json['peerNodeId']),
+      peerDeviceName: _string(json['peerDeviceName']),
+      purpose: _string(json['purpose']),
+      kind: _string(json['kind'], 'fs_read'),
+      action: _string(json['action']),
+      targetSummary: _string(json['targetSummary']),
+      approval: _string(json['approval'], 'not_applicable'),
+      outcome: _string(json['outcome'], 'ok'),
+      actor: _string(json['actor'], 'orb-agent'),
+      bytes: _integerOrNull(json['bytes']),
+      errorCode: _stringOrNull(json['errorCode']),
+      durationMs: _integerOrNull(json['durationMs']),
+    );
+  }
+
+  final String id;
+  final int timestamp;
+  final String direction; // outbound | inbound
+  final String localDeviceName;
+  final String peerNodeId;
+  final String peerDeviceName;
+  final String actor;
+  final String purpose;
+  final String kind; // fs_read | fs_write | fs_transfer | fs_manage | exec
+  final String action;
+  final String targetSummary;
+  final int? bytes;
+  final String approval; // auto_readonly | user_allowed | user_rejected | not_applicable
+  final String outcome; // ok | rejected | permission_denied | error
+  final String? errorCode;
+  final int? durationMs;
+
+  bool get failed => outcome != 'ok';
+  bool get outbound => direction == 'outbound';
+}
+
+class MeshAuditPage {
+  const MeshAuditPage(this.items, this.total);
+  final List<MeshAuditEntry> items;
+  final int total;
+}
+
 class MeshApiException implements Exception {
   const MeshApiException(this.statusCode, this.code, this.message);
 
@@ -381,6 +452,46 @@ class MeshApi {
     final decoded = await _getAny('/nodes');
     final list = decoded is List ? decoded : (decoded is Map ? _list(decoded['nodes']) : const <Object?>[]);
     return [for (final item in list) MeshNode.fromJson(item)];
+  }
+
+  /// The local interconnect access log. [direction] is all | outbound | inbound.
+  /// The route answers `{ items, total }`; a bare array is tolerated too.
+  Future<MeshAuditPage> fetchAuditLog({String direction = 'all', int limit = 200}) async {
+    final decoded = await _get('/audit', query: {
+      'direction': direction,
+      'limit': '$limit',
+    });
+    final list = _list(decoded['items']);
+    return MeshAuditPage(
+      [for (final item in list) MeshAuditEntry.fromJson(item)],
+      _integer(decoded['total'], list.length),
+    );
+  }
+
+  /// Clear every local audit row; returns how many were removed.
+  Future<int> clearAuditLog() async {
+    final response = await connection.delete('$_root/audit');
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      Map<String, Object?> body = const {};
+      if (response.body.isNotEmpty) {
+        try {
+          final decoded = jsonDecode(response.text);
+          if (decoded is Map) body = decoded.cast<String, Object?>();
+        } catch (_) {
+          // The error message below still covers plain text.
+        }
+      }
+      final code = _string(body['error'], 'http_${response.statusCode}');
+      final message = _string(body['message'], response.text.trim());
+      throw MeshApiException(response.statusCode, code, message.isEmpty ? code : message);
+    }
+    try {
+      final decoded = jsonDecode(response.text);
+      if (decoded is Map) return _integer(decoded['cleared']);
+    } catch (_) {
+      // An empty success body means nothing was left to clear.
+    }
+    return 0;
   }
 
   /// Like [_get] but the body may be an array (`/tasks`, `/nodes`).

@@ -609,6 +609,11 @@ class RuntimeController private constructor(private val app: Context) : DshProce
                 val env = LinkedHashMap<String, String>()
                 env["TZ"] = java.util.TimeZone.getDefault().id
                 env.putAll(pendingEnv)
+                // TD-6: the guest's RemoteFsBridge reads these to distinguish
+                // "permission not granted" from "granted but /sdcard not mounted".
+                // Put them after pendingEnv so a stale temp env cannot spoof them.
+                env["DSH_PHONE_STORAGE_GRANTED"] = if (PhoneStorage.isGranted(app)) "1" else "0"
+                env["DSH_PHONE_STORAGE_MOUNTED"] = if (storage && PhoneStorage.binds().isNotEmpty()) "1" else "0"
                 workspaceRecovery.applyEnvironment(env)
                 PerformancePolicy.applyEngineEnvironment(app, env, manifest.launchArgv, manifest.launchEnv)
                 if (safe) {

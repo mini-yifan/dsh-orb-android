@@ -13,6 +13,7 @@ import '../common/status_dot.dart';
 import '../settings/settings_widgets.dart';
 import '../shell/page_frame.dart';
 import '../theme/app_icons.dart';
+import 'mesh_audit_page.dart';
 import 'mesh_session_page.dart';
 import 'mesh_ui.dart';
 
@@ -339,6 +340,7 @@ class _MeshPageState extends ConsumerState<MeshPage> {
           _header(l10n, status!),
           _renameSection(l10n),
           _treeSection(l10n, _tree),
+          _auditSection(l10n),
           _leaveSection(l10n),
         ],
       ],
@@ -764,6 +766,22 @@ class _MeshPageState extends ConsumerState<MeshPage> {
   Widget _renameSection(L10n l10n) => SettingsSection(
     children: [
       SettingsTile(icon: AppIcons.edit, title: l10n.meshRename, onTap: () => unawaited(_rename())),
+    ],
+  );
+
+  Widget _auditSection(L10n l10n) => SettingsSection(
+    children: [
+      SettingsTile(
+        icon: AppIcons.history,
+        title: (Localizations.maybeLocaleOf(context)?.languageCode ?? 'en') == 'zh'
+            ? '互联访问记录'
+            : 'Interconnect access log',
+        subtitle: (Localizations.maybeLocaleOf(context)?.languageCode ?? 'en') == 'zh'
+            ? '查看本机与其他设备之间的直连访问记录'
+            : 'Recent direct cross-device file and command access',
+        trailing: const Icon(AppIcons.disclosure, size: 16),
+        onTap: () => Navigator.of(context).push(MeshAuditPage.route()),
+      ),
     ],
   );
 

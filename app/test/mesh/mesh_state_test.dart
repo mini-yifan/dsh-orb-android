@@ -208,4 +208,49 @@ void main() {
       expect(rows.single.isError, isTrue);
     });
   });
+
+  group('mesh audit entries (FR-5)', () {
+    test('parses all metadata fields and keeps optional fields nullable', () {
+      final entry = MeshAuditEntry.fromJson({
+        'id': 'a1',
+        'timestamp': 1730000000000,
+        'direction': 'inbound',
+        'localDeviceName': '书房 Mac',
+        'peerNodeId': 'node-phone',
+        'peerDeviceName': '随身手机',
+        'actor': 'orb-agent',
+        'purpose': '查找手机昨日截图以识别订单号',
+        'kind': 'fs_read',
+        'action': 'list',
+        'targetSummary': '/sdcard/Pictures/Screenshots',
+        'approval': 'auto_readonly',
+        'outcome': 'ok',
+        'bytes': 48211,
+        'durationMs': 12,
+      });
+      expect(entry.direction, 'inbound');
+      expect(entry.outbound, isFalse);
+      expect(entry.purpose, '查找手机昨日截图以识别订单号');
+      expect(entry.bytes, 48211);
+      expect(entry.durationMs, 12);
+      expect(entry.errorCode, isNull);
+      expect(entry.failed, isFalse);
+    });
+
+    test('marks rejected / permission-denied outcomes as failed', () {
+      final rejected = MeshAuditEntry.fromJson({
+        'direction': 'outbound', 'outcome': 'rejected', 'approval': 'user_rejected',
+        'errorCode': 'USER_REJECTED',
+      });
+      expect(rejected.failed, isTrue);
+      expect(rejected.outbound, isTrue);
+      expect(rejected.errorCode, 'USER_REJECTED');
+      final denied = MeshAuditEntry.fromJson({
+        'direction': 'outbound', 'outcome': 'permission_denied',
+        'errorCode': 'ANDROID_STORAGE_PERMISSION_DENIED',
+      });
+      expect(denied.failed, isTrue);
+      expect(denied.errorCode, 'ANDROID_STORAGE_PERMISSION_DENIED');
+    });
+  });
 }

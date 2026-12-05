@@ -363,6 +363,16 @@ class DshConnection {
     }
   }
 
+  /// DELETEs a resource and returns the raw response (any status). The Mesh
+  /// audit log uses it to clear the local record; no body is sent.
+  Future<DshHttpResponse> delete(String path, {Map<String, String>? query, Duration? timeout}) {
+    return _exchange(
+      'DELETE',
+      resolve(path, query),
+      timeout: timeout,
+    );
+  }
+
   /// POSTs one JSON body and returns the raw response (any status).
   Future<DshHttpResponse> postJson(String path, Object? body, {Duration? timeout}) {
     return _exchange(
