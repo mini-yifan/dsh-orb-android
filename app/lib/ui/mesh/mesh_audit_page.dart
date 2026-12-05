@@ -198,13 +198,13 @@ class _MeshAuditPageState extends ConsumerState<MeshAuditPage> {
           )
         else
           SettingsSection(
-            children: [
-              for (final entry in _items) _auditTile(entry),
-            ],
             footer: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
               child: Text(_t('共 $_total 条记录（最多显示 200 条）', '$_total records (showing up to 200)')),
             ),
+            children: [
+              for (final entry in _items) _auditTile(entry),
+            ],
           ),
       ],
     );

@@ -409,8 +409,8 @@ class MeshAuditEntry {
   bool get outbound => direction == 'outbound';
 }
 
-class MeshAuditPage {
-  const MeshAuditPage(this.items, this.total);
+class MeshAuditLogPage {
+  const MeshAuditLogPage(this.items, this.total);
   final List<MeshAuditEntry> items;
   final int total;
 }
@@ -456,13 +456,13 @@ class MeshApi {
 
   /// The local interconnect access log. [direction] is all | outbound | inbound.
   /// The route answers `{ items, total }`; a bare array is tolerated too.
-  Future<MeshAuditPage> fetchAuditLog({String direction = 'all', int limit = 200}) async {
+  Future<MeshAuditLogPage> fetchAuditLog({String direction = 'all', int limit = 200}) async {
     final decoded = await _get('/audit', query: {
       'direction': direction,
       'limit': '$limit',
     });
     final list = _list(decoded['items']);
-    return MeshAuditPage(
+    return MeshAuditLogPage(
       [for (final item in list) MeshAuditEntry.fromJson(item)],
       _integer(decoded['total'], list.length),
     );
