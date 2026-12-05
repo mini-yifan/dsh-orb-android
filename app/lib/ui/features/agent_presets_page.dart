@@ -12,8 +12,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
+import '../../pets/default_orb_preset.dart';
 import '../../state/connection_state.dart';
 import '../../state/features_state.dart';
+import '../../state/hosts_state.dart';
 import '../../state/preset_editor_state.dart';
 import '../common/app_dialog.dart';
 import '../common/app_sheet.dart';
@@ -37,7 +39,9 @@ class AgentPresetsPage extends ConsumerWidget {
     final client = ref.read(activeConnectionProvider).value?.client;
     final messenger = ScaffoldMessenger.maybeOf(context);
     if (client == null) return;
+    final local = ref.read(activeHostProvider).isLocal;
     try {
+      if (local) unawaited(ref.read(defaultOrbPresetProvider.notifier).markCustomized());
       await client.setDefaultAgentPreset(preset.id);
       messenger?.showBriefNotice(l10n.featuresPresetDefaultSet(agentPresetName(preset)));
     } catch (e) {

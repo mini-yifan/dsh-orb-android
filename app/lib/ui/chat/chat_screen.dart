@@ -16,6 +16,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
 import '../../orb_features.dart';
+import '../../pets/orb_session.dart';
+import '../../pets/pet_state.dart';
 import '../../notify/chat_alerts.dart' show AlertKind, approvalText, questionText;
 import '../../runtime/local_footprint.dart' show RuntimeMissing;
 import '../../runtime/runtime_bridge.dart' show RuntimePhase;
@@ -328,6 +330,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
   /// The open conversation's id, or `new`.
   late String _draftKey;
 
+  HostRef? _createdPresetHost;
+  String? _createdPresetSessionId;
+  String? _createdPresetId;
+
   PreparedPhoneSkill? _preparedPhoneSkill;
   PreparedPhoneSkill? _sendingPhoneSkill;
   bool get _phoneSkillSending => _sendingPhoneSkill != null;
@@ -360,6 +366,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
       // No ordinary input, quote or attachments are consumed. Queue rather than
       // steer an existing turn; the final predicate runs beside client.prompt.
       ok = await chat.send(prepared.text, mode: SendMode.queue, deliveryAllowed: () => _phoneSkillCurrent(prepared));
+      if (ok) _rememberIfOrbPhone(prepared.origin.sessionId);
     } finally {
       if (!ok) unawaited(prepared.discard());
       if (mounted) {
@@ -400,6 +407,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     _dismissedSlashText = null;
     _saveDraft();
     _draftKey = key;
+    _createdPresetHost = null;
+    _createdPresetSessionId = null;
+    _createdPresetId = null;
     _spoken = null;
     _editing = false;
     setState(() => _showDraft(ref.read(draftStoreProvider).drafts[key]));
@@ -474,6 +484,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     ref.listenManual(activeConnectionProvider.select((c) => c.value?.client), (_, _) {
       _dropPreparedPhoneSkill();
       _draftScope = Object();
+      _createdPresetHost = null;
+      _createdPresetSessionId = null;
+      _createdPresetId = null;
       if (_creating != null || _syncWait != null) {
         setState(() {
           _creating = null;
@@ -655,15 +668,19 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
         if (!ownsCreation() || ref.read(pendingSessionFolderProvider) != pendingFolder) return null;
       }
       final pendingModes = ref.read(pendingNewChatModesProvider);
+      final presets = ref.read(agentPresetsProvider).value;
       // What the chips show is what the session gets: a pick the Host no
       // longer offers falls back to the default, a hidden Host default to
       // the offered one.
       final setup = OwedSetup(
-        preset: newChatPresetToApply(ref.read(agentPresetsProvider).value, pendingModes.preset),
+        preset: newChatPresetToApply(presets, pendingModes.preset),
         permission: newChatPermissionToApply(ref.read(permissionStateProvider(null)).value, pendingModes.permission),
         model: ref.read(pendingModelProvider),
       );
       _draftKey = sessionId;
+      _createdPresetHost = host;
+      _createdPresetSessionId = sessionId;
+      _createdPresetId = setup.preset ?? defaultPreset(newChatPresets(presets))?.id;
       _saveDraft();
       if (!ownsCreation() || _draftKey != sessionId) return null;
       ref.read(currentSessionProvider.notifier).select(sessionId);
@@ -844,8 +861,34 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
       if (ok && generate != null && mounted) ref.read(usageStatsProvider.notifier).count(UsageCount.gen);
     }
     // The send sound once it has really gone: not for a slash command, an @ pick, or a failed send.
-    if (ok) Feel.cue(Cue.send);
+    if (ok) {
+      Feel.cue(Cue.send);
+      _rememberIfOrbPhone(sessionId);
+    }
     if (!ok && _sameHost(client)) _giveBack(sessionId, typed, drafts, quote: quote);
+  }
+
+  /// Keeps the floating strip and Orb bookmarks following a local Computer Use
+  /// (`orb-phone`) session even when the prompt started inside the main app.
+  void _rememberIfOrbPhone(String sessionId) {
+    if (!mounted) return;
+    final host = ref.read(activeHostProvider);
+    if (host != HostRef.local) return;
+    final chatPreset = ref.read(chatProvider(sessionId).notifier).projections.agentPreset;
+    final summaryPreset = ref
+        .read(sessionsProvider)
+        .value
+        ?.where((s) => s.sessionId == sessionId)
+        .firstOrNull
+        ?.projections
+        .agentPreset;
+    final owedPreset = ref.read(owedSetupsProvider.notifier).of(host, sessionId)?.preset;
+    final createdPreset =
+        _createdPresetHost == host && _createdPresetSessionId == sessionId ? _createdPresetId : null;
+    final effectivePreset = chatPreset ?? summaryPreset ?? owedPreset ?? createdPreset;
+    if (effectivePreset == orbPhonePreset) {
+      ref.read(orbSessionProvider.notifier).remember(PetTarget(host, sessionId));
+    }
   }
 
   // A failed send belongs to the Host that accepted it. The controller may
@@ -889,6 +932,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     final client = ref.read(activeConnectionProvider).value?.client;
     if (client == null) return;
     final ok = await ref.read(chatProvider(sessionId).notifier).send(text, attachments: images);
+    if (ok) _rememberIfOrbPhone(sessionId);
     if (ok || !_sameHost(client)) return;
     final (:quote, :body) = splitQuote(text);
     _giveBack(sessionId, quote == null ? text : body, images, quote: quote);

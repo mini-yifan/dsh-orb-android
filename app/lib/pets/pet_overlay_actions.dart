@@ -59,11 +59,6 @@ final petHostChoicesProvider = Provider<List<PetHostChoice>>((ref) {
   return [for (final (host, label) in hosts) PetHostChoice(host, snippet(label, max: 40)!, current: host == current)];
 });
 
-/// The floating ball's own preset: Computer Use on this phone
-/// (runtime/bridge/dsh-go-bridge/cordis.patch.yml). A runtime without it falls
-/// back to the host default instead of failing the send.
-const orbPhonePreset = 'orb-phone';
-
 /// The local Orb conversation the floating strip follows: set by a successful
 /// send, null before the first one / after an app restart. The strip only shows
 /// while the local host is the active one.
