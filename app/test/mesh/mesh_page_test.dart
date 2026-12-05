@@ -242,6 +242,8 @@ void main() {
     expect(find.byType(Switch), findsOneWidget);
     // The pairing-string form belongs to personal mode and is gone from the phone.
     expect(find.text('配对串'), findsNothing);
+    // The access log outlives pairing: it stays reachable after 「退出互联」.
+    expect(find.text('互联访问记录'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump();

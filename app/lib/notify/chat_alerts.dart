@@ -317,6 +317,11 @@ String? remoteApprovalCard(ApprovalRequest request, ToolCallPart? call) {
 String? phoneApprovalPreview(ApprovalRequest request, ToolCallPart? call) {
   final card = remoteApprovalCard(request, call);
   if (card != null) return card;
+  // A cross-device call whose host card is missing or unreadable must not fall
+  // back to the raw JSON: the body lives in the arguments and the rest is
+  // `{}`-shaped plumbing, so the "card" would say nothing about the action.
+  // Let the full in-app approval own it instead.
+  if (call != null && _isRemoteDirectTool(call.name)) return null;
   if (call == null ||
       request.callId != call.id ||
       request.toolName != call.name ||

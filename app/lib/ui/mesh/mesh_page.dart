@@ -776,12 +776,8 @@ class _MeshPageState extends ConsumerState<MeshPage> {
     children: [
       SettingsTile(
         icon: AppIcons.history,
-        title: (Localizations.maybeLocaleOf(context)?.languageCode ?? 'en') == 'zh'
-            ? '互联访问记录'
-            : 'Interconnect access log',
-        subtitle: (Localizations.maybeLocaleOf(context)?.languageCode ?? 'en') == 'zh'
-            ? '查看本机与其他设备之间的直连访问记录'
-            : 'Recent direct cross-device file and command access',
+        title: l10n.meshAuditOpen,
+        subtitle: l10n.meshAuditSubtitle,
         trailing: const Icon(AppIcons.disclosure, size: 16),
         onTap: () => Navigator.of(context).push(MeshAuditPage.route()),
       ),
