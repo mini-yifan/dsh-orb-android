@@ -5,7 +5,7 @@
 |---|---|---|---|---|
 | A | Mac1（MacBook Air） | darwin arm64 | dsh-orb 0.3.1 + mesh 0.1.10（热更） | Relay（无 WebRTC 后端） |
 | B | Windows2（DESKTOP-21VASOI） | win32 x64 | dsh-orb 0.3.1 + mesh 0.1.10（覆盖 dist/mesh） | Relay |
-| C | 备用手机（OnePlus 7 Pro / GM1910） | Android 12 arm64 | dsh-orb 0.2.0 (12051848)，内置 runtime `mesh0.1.10-7d4ebc782a99-orb1` | 同账号在线 |
+| C | 备用手机（OnePlus 7 Pro / GM1910） | Android 12 arm64 | dsh-orb 0.2.0 (12051848)，内置 runtime `mesh0.1.10-2b50d628f639-orb2` | 同账号在线 |
 
 账号服务器：`https://dshorb.top`，三端同一账号，配对正常。
 
@@ -68,6 +68,9 @@ APK 用 `build-apk.sh -f arm64 --no-companion` 构建并 `install -r`。
   （roots/writeOpen/readText/list，来源 Mac1），筛选「全部 / 本机访问其他设备 /
   其他设备访问本机」均正确，底部显示「共 N 条记录（最多显示 200 条）」。
 - 双向审计：Mac 入站行 `peer=备用手机`（Noise 身份），手机入站行 `peer=Mac1`。
+- 最终冒烟（含 mesh 状态护栏的 `-orb2` 重装后）：手机 2 秒列出 Mac 桌面，
+  读到 `phone-write-test.txt`，并确认 `reject-test.txt` 不存在；Mac 入站日志
+  ``19:29:56 fs_read/list peer=备用手机 "smoke test"``。
 
 ## 已知限制
 - **LAN/P2P 未生效**：桌面 profile 由 Electron 独占管理（`dsh plugin add` 被拒），
