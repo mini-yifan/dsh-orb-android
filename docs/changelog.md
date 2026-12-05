@@ -2,6 +2,36 @@
 
 每个版本先中文、后英文。发版时把对应版本的正文（不含版本标题）作为 Release 正文，见 `docs/release.md`。
 
+## 0.2.0 · 2026-12-05
+
+### 中文
+
+#### 新功能
+
+- **新对话默认用悬浮球。** 这一版起，新开的对话默认使用手机操控预设（`orb-phone`），打开就能用悬浮球说话、发任务；之后在 Agent 预设或引擎设置里自己改过的选择会一直保留，不会再被覆盖。
+
+#### 改进
+
+- **同步上游 dsh-Go 1.6.1。** 合入了上游 1.6 系列的对话、模型、引擎和伙伴等方面的改动。DSH Orb 自己的定位是桌面插件 + 手机 App + 两端互联，上游的酒馆、创意工坊、语音朗读、震动音效、启动动画、视频壁纸、AI 做宠物这些模块仍留在代码里，但界面暂时不开放；以后放开时不用再同步一次。
+
+#### 说明
+
+- 这一版主要是一次大跨度合并（上游 1.0.15 → 1.6.1），改动面很大，自动测试通过后再出的安装包，部分功能还没有在真机上逐项走过。
+
+### English
+
+#### New
+
+- **New chats start on the Orb.** From this version, a new conversation defaults to the phone-control preset (`orb-phone`), so the Orb is ready for voice and tasks as soon as it opens. A choice you make yourself in Agent presets or the engine settings is kept from then on and never overwritten.
+
+#### Improvements
+
+- **Synced with upstream dsh-Go 1.6.1.** Brings in upstream's 1.6-series work on chats, models, the engine and the companion. DSH Orb is its own product — a desktop plugin, a phone app and the link between them — so upstream's tavern, workshop, read-aloud, haptics and sounds, launch animation, video wallpaper and AI pet maker stay in the code but are not surfaced in the interface for now; turning them on later needs no second sync.
+
+#### Notes
+
+- This release is mostly one large merge (upstream 1.0.15 → 1.6.1). It changes a lot at once; the package passed automated tests, but some features have not each been walked through on a real phone.
+
 ## 1.6.1 · 2026-12-01
 
 ### 中文

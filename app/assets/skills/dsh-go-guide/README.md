@@ -1,6 +1,6 @@
 # DSH Orb 使用说明 · User guide
 
-> dsh-go 1.6.1
+> dsh-go 0.2.0
 
 ## 中文
 
