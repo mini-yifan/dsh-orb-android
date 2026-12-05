@@ -5,7 +5,7 @@
 |---|---|---|---|---|
 | A | Mac1（MacBook Air） | darwin arm64 | dsh-orb 0.3.1 + mesh 0.1.10（热更） | Relay（无 WebRTC 后端） |
 | B | Windows2（DESKTOP-21VASOI） | win32 x64 | dsh-orb 0.3.1 + mesh 0.1.10（覆盖 dist/mesh） | Relay |
-| C | 备用手机（OnePlus 7 Pro / GM1910） | Android 12 arm64 | dsh-orb 0.2.0（待升级到含 0.1.10 的包） | 同账号在线 |
+| C | 备用手机（OnePlus 7 Pro / GM1910） | Android 12 arm64 | dsh-orb 0.2.0 (12051848)，内置 runtime `mesh0.1.10-7d4ebc782a99-orb1` | 同账号在线 |
 
 账号服务器：`https://dshorb.top`，三端同一账号，配对正常。
 
@@ -48,6 +48,26 @@ roots/主目录/桌面最新文件/`sw_vers`/敏感路径拦截/入站审计均�
    改为识别 powershell/pwsh 前缀后直连 spawn，并加引号感知 tokenizer。
 3. **工具层向 `.strict()` schema 多传顶层 `purpose`**：导致 list/search/read/exec
    在所有设备上必然 `INVALID_MESSAGE`。已移除，并加回归测试。
+
+### 7. 手机端（真机 GM1910，USB adb）
+
+runtime 从 mesh 0.1.8 重打到 0.1.10（`repack-rootfs.py` 改包，Mac 本机约 20 分钟），
+APK 用 `build-apk.sh -f arm64 --no-companion` 构建并 `install -r`。
+
+- **手机 → Mac 只读**：悬浮球一句话直达，5.5 秒完成 3 次工具调用
+  （`remote_fs_roots` → `remote_fs_list`），直接列出 Mac 桌面最新的
+  `1205.png`、两份同项目 docx/pdf。Mac 端零后台会话。
+- **手机 → Mac 写入**：确认卡片正确显示「任务 / 目标设备 / 操作 / 对象」，
+  「允许本次」后 Mac 桌面落下 `phone-write-test.txt`（17 B，0600）。
+- **拒绝路径**：点「拒绝」后文件未创建，工具返回 `USER_REJECTED`，
+  悬浮球明确说不重试、不换路径。
+- **Mac → 手机写入**：`/root/workspace/mac-to-phone.txt` 写入并读回一致；
+  手机返回 `storageStatus: granted_mounted`（该机 targetSdk 28 走 legacy 权限，
+  实际已授予）。`/sdcard/DCIM` 可列。
+- **手机端「互联访问记录」**（新页面）：3 条出站（write/list/roots）+ 4 条入站
+  （roots/writeOpen/readText/list，来源 Mac1），筛选「全部 / 本机访问其他设备 /
+  其他设备访问本机」均正确，底部显示「共 N 条记录（最多显示 200 条）」。
+- 双向审计：Mac 入站行 `peer=备用手机`（Noise 身份），手机入站行 `peer=Mac1`。
 
 ## 已知限制
 - **LAN/P2P 未生效**：桌面 profile 由 Electron 独占管理（`dsh plugin add` 被拒），
