@@ -23607,7 +23607,7 @@ abstract class L10n {
   /// No description provided for @meshEngineOff.
   ///
   /// In zh, this message translates to:
-  /// **'本机引擎未运行，先启动引擎再使用互联。'**
+  /// **'本机引擎未运行。'**
   String get meshEngineOff;
 
   /// No description provided for @meshJoinTitle.
@@ -23927,6 +23927,126 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'默认服务器：{server}（可直接改用其他地址）'**
   String meshServerDefaultHint(String server);
+
+  /// No description provided for @meshAuditOpen.
+  ///
+  /// In zh, this message translates to:
+  /// **'互联访问记录'**
+  String get meshAuditOpen;
+
+  /// No description provided for @meshAuditSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'只记录时间、设备、任务目的、操作与结果，不保存文件内容。'**
+  String get meshAuditSubtitle;
+
+  /// No description provided for @meshAuditAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部'**
+  String get meshAuditAll;
+
+  /// No description provided for @meshAuditOutbound.
+  ///
+  /// In zh, this message translates to:
+  /// **'本机访问其他设备'**
+  String get meshAuditOutbound;
+
+  /// No description provided for @meshAuditInbound.
+  ///
+  /// In zh, this message translates to:
+  /// **'其他设备访问本机'**
+  String get meshAuditInbound;
+
+  /// No description provided for @meshAuditEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂无互联访问记录。'**
+  String get meshAuditEmpty;
+
+  /// No description provided for @meshAuditCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'共 {total} 条记录（最多显示 200 条）'**
+  String meshAuditCount(int total);
+
+  /// No description provided for @meshAuditClear.
+  ///
+  /// In zh, this message translates to:
+  /// **'清空访问记录'**
+  String get meshAuditClear;
+
+  /// No description provided for @meshAuditClearConfirm.
+  ///
+  /// In zh, this message translates to:
+  /// **'确定清空全部互联访问记录吗？'**
+  String get meshAuditClearConfirm;
+
+  /// No description provided for @meshAuditCancel.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消'**
+  String get meshAuditCancel;
+
+  /// No description provided for @meshAuditRefresh.
+  ///
+  /// In zh, this message translates to:
+  /// **'刷新'**
+  String get meshAuditRefresh;
+
+  /// No description provided for @meshAuditRejected.
+  ///
+  /// In zh, this message translates to:
+  /// **'用户拒绝'**
+  String get meshAuditRejected;
+
+  /// No description provided for @meshAuditPermissionDenied.
+  ///
+  /// In zh, this message translates to:
+  /// **'权限不足'**
+  String get meshAuditPermissionDenied;
+
+  /// No description provided for @meshAuditFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'失败'**
+  String get meshAuditFailed;
+
+  /// No description provided for @meshAuditOk.
+  ///
+  /// In zh, this message translates to:
+  /// **'成功'**
+  String get meshAuditOk;
+
+  /// No description provided for @meshAuditKindWrite.
+  ///
+  /// In zh, this message translates to:
+  /// **'写入'**
+  String get meshAuditKindWrite;
+
+  /// No description provided for @meshAuditKindTransfer.
+  ///
+  /// In zh, this message translates to:
+  /// **'传输'**
+  String get meshAuditKindTransfer;
+
+  /// No description provided for @meshAuditKindManage.
+  ///
+  /// In zh, this message translates to:
+  /// **'变更'**
+  String get meshAuditKindManage;
+
+  /// No description provided for @meshAuditKindExec.
+  ///
+  /// In zh, this message translates to:
+  /// **'命令'**
+  String get meshAuditKindExec;
+
+  /// No description provided for @meshAuditKindRead.
+  ///
+  /// In zh, this message translates to:
+  /// **'读取'**
+  String get meshAuditKindRead;
 
   /// No description provided for @modeSheetTitle.
   ///

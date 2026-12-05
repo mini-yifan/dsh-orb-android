@@ -335,6 +335,9 @@ class _MeshPageState extends ConsumerState<MeshPage> {
         else if (status?.paired != true) ...[
           if (_error != null) _errorCard(_error!),
           _joinCard(l10n),
+          // The access log outlives pairing: after 「退出互联」 the user must
+          // still be able to audit what happened on this device.
+          _auditSection(l10n),
         ] else ...[
           if (_error != null) _errorCard(_error!),
           _header(l10n, status!),

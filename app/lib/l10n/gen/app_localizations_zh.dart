@@ -12705,7 +12705,7 @@ class L10nZh extends L10n {
   String get meshIntro => '加入后可以在这台手机上查看、输入和停止其他设备的会话，也能让其他设备连接这台手机。';
 
   @override
-  String get meshEngineOff => '本机引擎未运行，先启动引擎再使用互联。';
+  String get meshEngineOff => '本机引擎未运行。';
 
   @override
   String get meshJoinTitle => '加入互联';
@@ -12871,6 +12871,68 @@ class L10nZh extends L10n {
   String meshServerDefaultHint(String server) {
     return '默认服务器：$server（可直接改用其他地址）';
   }
+
+  @override
+  String get meshAuditOpen => '互联访问记录';
+
+  @override
+  String get meshAuditSubtitle => '只记录时间、设备、任务目的、操作与结果，不保存文件内容。';
+
+  @override
+  String get meshAuditAll => '全部';
+
+  @override
+  String get meshAuditOutbound => '本机访问其他设备';
+
+  @override
+  String get meshAuditInbound => '其他设备访问本机';
+
+  @override
+  String get meshAuditEmpty => '暂无互联访问记录。';
+
+  @override
+  String meshAuditCount(int total) {
+    return '共 $total 条记录（最多显示 200 条）';
+  }
+
+  @override
+  String get meshAuditClear => '清空访问记录';
+
+  @override
+  String get meshAuditClearConfirm => '确定清空全部互联访问记录吗？';
+
+  @override
+  String get meshAuditCancel => '取消';
+
+  @override
+  String get meshAuditRefresh => '刷新';
+
+  @override
+  String get meshAuditRejected => '用户拒绝';
+
+  @override
+  String get meshAuditPermissionDenied => '权限不足';
+
+  @override
+  String get meshAuditFailed => '失败';
+
+  @override
+  String get meshAuditOk => '成功';
+
+  @override
+  String get meshAuditKindWrite => '写入';
+
+  @override
+  String get meshAuditKindTransfer => '传输';
+
+  @override
+  String get meshAuditKindManage => '变更';
+
+  @override
+  String get meshAuditKindExec => '命令';
+
+  @override
+  String get meshAuditKindRead => '读取';
 
   @override
   String get modeSheetTitle => '模式';

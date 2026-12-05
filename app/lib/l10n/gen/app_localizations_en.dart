@@ -13426,7 +13426,7 @@ class L10nEn extends L10n {
       'Once joined, this phone can view, prompt, and stop sessions on other devices, and they can connect to it.';
 
   @override
-  String get meshEngineOff => 'The local engine is not running. Start it before using Interconnect.';
+  String get meshEngineOff => 'The local engine is not running.';
 
   @override
   String get meshJoinTitle => 'Join Interconnect';
@@ -13594,6 +13594,69 @@ class L10nEn extends L10n {
   String meshServerDefaultHint(String server) {
     return 'Default server: $server (you can use another address)';
   }
+
+  @override
+  String get meshAuditOpen => 'Interconnect access log';
+
+  @override
+  String get meshAuditSubtitle =>
+      'Only time, devices, task purpose, operation and result are stored — never file contents.';
+
+  @override
+  String get meshAuditAll => 'All';
+
+  @override
+  String get meshAuditOutbound => 'Outbound';
+
+  @override
+  String get meshAuditInbound => 'Inbound';
+
+  @override
+  String get meshAuditEmpty => 'No interconnect access records yet.';
+
+  @override
+  String meshAuditCount(int total) {
+    return '$total records (showing up to 200)';
+  }
+
+  @override
+  String get meshAuditClear => 'Clear access log';
+
+  @override
+  String get meshAuditClearConfirm => 'Clear all interconnect access records?';
+
+  @override
+  String get meshAuditCancel => 'Cancel';
+
+  @override
+  String get meshAuditRefresh => 'Refresh';
+
+  @override
+  String get meshAuditRejected => 'Rejected by user';
+
+  @override
+  String get meshAuditPermissionDenied => 'Permission denied';
+
+  @override
+  String get meshAuditFailed => 'Failed';
+
+  @override
+  String get meshAuditOk => 'OK';
+
+  @override
+  String get meshAuditKindWrite => 'Write';
+
+  @override
+  String get meshAuditKindTransfer => 'Transfer';
+
+  @override
+  String get meshAuditKindManage => 'Manage';
+
+  @override
+  String get meshAuditKindExec => 'Command';
+
+  @override
+  String get meshAuditKindRead => 'Read';
 
   @override
   String get modeSheetTitle => 'Mode';

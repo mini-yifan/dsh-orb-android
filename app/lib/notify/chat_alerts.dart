@@ -283,9 +283,40 @@ String questionText(UserQuestionRequest request) {
       : appL10n.stateAlertQuestionText(first);
 }
 
+/// Cross-device tools compose a host-side 任务/设备/操作/对象 card. The overlay
+/// must show that card, not the raw JSON arguments: it is what the desktop ball
+/// shows, and it is the only form that fits a small floating window.
+bool _isRemoteDirectTool(String name) =>
+    name == 'remote_exec' || name.startsWith('remote_fs_');
+
+/// The host-composed card for a cross-device approval, or null when the call
+/// is not that approval or has no readable card.
+String? remoteApprovalCard(ApprovalRequest request, ToolCallPart? call) {
+  if (call == null || request.callId != call.id || request.toolName != call.name) return null;
+  if (!_isRemoteDirectTool(call.name)) return null;
+  final card = localizedHostText(
+    request.displayReason,
+    locale: AppLocale.current.toLanguageTag(),
+    fallback: request.reason,
+  );
+  if (card == null) return null;
+  final text = card.replaceAllMapped(
+    RegExp('[\\u061c\\u200b-\\u200f\\u202a-\\u202e\\u2066-\\u2069]'),
+    (m) => '\\u${m[0]!.codeUnitAt(0).toRadixString(16).padLeft(4, '0')}',
+  );
+  return text.length <= 4096 ? text : null;
+}
+
 /// The phone card must show the whole exact call, never a shortened command.
 /// Oversize, secret-masked or unreadable calls open the full in-app approval.
+///
+/// Cross-device calls are the exception to "show the raw call": their argument
+/// JSON is mostly the file content, so a large text write would exceed the cap
+/// and become unapprovable in the overlay. The host already built a localized
+/// card, which is both shorter and clearer than the raw arguments.
 String? phoneApprovalPreview(ApprovalRequest request, ToolCallPart? call) {
+  final card = remoteApprovalCard(request, call);
+  if (card != null) return card;
   if (call == null ||
       request.callId != call.id ||
       request.toolName != call.name ||
@@ -318,6 +349,15 @@ String? petApprovalText(ApprovalRequest request, ToolCallPart? call) {
   if (call == null || request.callId != call.id || request.toolName != call.name) return null;
   final args = call.decodedArguments;
   if (args == null) return null;
+  // Cross-device calls: the host's card is already the reviewed sentence, and
+  // its arguments carry file bodies that would never fit one line.
+  if (_isRemoteDirectTool(call.name)) {
+    final card = remoteApprovalCard(request, call);
+    if (card == null) return null;
+    final oneLine = card.replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (oneLine.runes.elementAtOrNull(petApprovalMax) != null) return null;
+    return _masked(oneLine) == oneLine ? oneLine : null;
+  }
   // File contents, edit replacements, cwd and every other argument matter
   // just as much as the command/path. Never approve an abbreviated action.
   if (!const {'bash', 'pwsh', 'write', 'edit', 'str_replace_editor', 'web_fetch'}.contains(call.name)) return null;

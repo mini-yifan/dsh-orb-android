@@ -2,7 +2,7 @@
   "meshTitle": "互联",
   "meshSubtitle": "手机加入多设备互联",
   "meshIntro": "加入后可以在这台手机上查看、输入和停止其他设备的会话，也能让其他设备连接这台手机。",
-  "meshEngineOff": "本机引擎未运行，先启动引擎再使用互联。",
+  "meshEngineOff": "本机引擎未运行。",
   "meshJoinTitle": "加入互联",
   "meshJoinHint": "打开开关后，浏览器会打开授权页面。用邮箱登录并同意后，这台手机就加入互联了。如果跳转网站后网站打不开，可以换一个浏览器试试。",
   "meshPairingLabel": "配对串",
@@ -79,5 +79,32 @@
         "type": "String"
       }
     }
-  }
+  },
+  "meshAuditOpen": "互联访问记录",
+  "meshAuditSubtitle": "只记录时间、设备、任务目的、操作与结果，不保存文件内容。",
+  "meshAuditAll": "全部",
+  "meshAuditOutbound": "本机访问其他设备",
+  "meshAuditInbound": "其他设备访问本机",
+  "meshAuditEmpty": "暂无互联访问记录。",
+  "meshAuditCount": "共 {total} 条记录（最多显示 200 条）",
+  "@meshAuditCount": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "meshAuditClear": "清空访问记录",
+  "meshAuditClearConfirm": "确定清空全部互联访问记录吗？",
+  "meshAuditCancel": "取消",
+  "meshAuditRefresh": "刷新",
+  "meshAuditRejected": "用户拒绝",
+  "meshAuditPermissionDenied": "权限不足",
+  "meshAuditFailed": "失败",
+  "meshAuditOk": "成功",
+  "meshAuditKindWrite": "写入",
+  "meshAuditKindTransfer": "传输",
+  "meshAuditKindManage": "变更",
+  "meshAuditKindExec": "命令",
+  "meshAuditKindRead": "读取"
 }

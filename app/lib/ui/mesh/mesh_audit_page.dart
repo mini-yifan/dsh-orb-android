@@ -1,13 +1,11 @@
 // 互联访问记录: the phone's view of the lightweight bidirectional audit log.
 // Direct FS/Exec calls never create a workspace-tree session, so this list is
 // the only trace of cross-device access on this device (FR-5).
-//
-// Strings are kept local (bilingual) instead of adding ARB keys: this page is
-// self-contained and the locale follows the app's current locale.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../l10n/l10n.dart';
 import '../../state/mesh_state.dart';
 import '../common/capsule_chip.dart';
 import '../settings/settings_widgets.dart';
@@ -38,14 +36,11 @@ class _MeshAuditPageState extends ConsumerState<MeshAuditPage> {
     _refresh();
   }
 
-  bool get _zh => (Localizations.maybeLocaleOf(context)?.languageCode ?? 'en') == 'zh';
-
-  String _t(String zh, String en) => _zh ? zh : en;
-
   Future<void> _refresh() async {
+    final l10n = appL10n;
     final api = ref.read(meshApiProvider);
     if (api == null) {
-      setState(() => _error = _t('本机引擎未运行。', 'The local engine is not running.'));
+      setState(() => _error = l10n.meshEngineOff);
       return;
     }
     final token = ++_load;
@@ -71,19 +66,20 @@ class _MeshAuditPageState extends ConsumerState<MeshAuditPage> {
   }
 
   Future<void> _clear() async {
+    final l10n = appL10n;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(_t('清空访问记录', 'Clear access log')),
-        content: Text(_t('确定清空全部互联访问记录吗？', 'Clear all interconnect access records?')),
+        title: Text(l10n.meshAuditClear),
+        content: Text(l10n.meshAuditClearConfirm),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: Text(_t('取消', 'Cancel')),
+            child: Text(l10n.meshAuditCancel),
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: Text(_t('清空', 'Clear')),
+            child: Text(l10n.meshAuditClear),
           ),
         ],
       ),
@@ -101,63 +97,61 @@ class _MeshAuditPageState extends ConsumerState<MeshAuditPage> {
     }
   }
 
-  String _directionLabel(String direction) {
+  String _directionLabel(L10n l10n, String direction) {
     switch (direction) {
       case 'outbound':
-        return _t('本机访问其他设备', 'Outbound');
+        return l10n.meshAuditOutbound;
       case 'inbound':
-        return _t('其他设备访问本机', 'Inbound');
+        return l10n.meshAuditInbound;
       default:
-        return _t('全部', 'All');
+        return l10n.meshAuditAll;
     }
   }
 
-  String _outcomeLabel(MeshAuditEntry entry) {
+  String _outcomeLabel(L10n l10n, MeshAuditEntry entry) {
     switch (entry.outcome) {
       case 'rejected':
-        return _t('用户拒绝', 'Rejected by user');
+        return l10n.meshAuditRejected;
       case 'permission_denied':
-        return _t('权限不足', 'Permission denied');
+        return l10n.meshAuditPermissionDenied;
       case 'error':
-        return _t('失败', 'Failed');
+        return l10n.meshAuditFailed;
       default:
-        return _t('成功', 'OK');
+        return l10n.meshAuditOk;
     }
   }
 
-  String _kindLabel(MeshAuditEntry entry) {
+  String _kindLabel(L10n l10n, MeshAuditEntry entry) {
     switch (entry.kind) {
       case 'fs_write':
-        return _t('写入', 'Write');
+        return l10n.meshAuditKindWrite;
       case 'fs_transfer':
-        return _t('传输', 'Transfer');
+        return l10n.meshAuditKindTransfer;
       case 'fs_manage':
-        return _t('变更', 'Manage');
+        return l10n.meshAuditKindManage;
       case 'exec':
-        return _t('命令', 'Command');
+        return l10n.meshAuditKindExec;
       default:
-        return _t('读取', 'Read');
+        return l10n.meshAuditKindRead;
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     return AppPage.list(
-      title: _t('互联访问记录', 'Interconnect access log'),
-      subtitle: Text(_t(
-        '只记录时间、设备、任务目的、操作与结果，不保存文件内容。',
-        'Only time, devices, task purpose, operation and result are stored — never file contents.',
-      )),
+      title: l10n.meshAuditOpen,
+      subtitle: Text(l10n.meshAuditSubtitle),
       actions: [
         IconButton(
           onPressed: () => _refresh(),
-          tooltip: _t('刷新', 'Refresh'),
+          tooltip: l10n.meshAuditRefresh,
           icon: const Icon(AppIcons.refresh),
         ),
         IconButton(
           onPressed: _clear,
-          tooltip: _t('清空', 'Clear'),
+          tooltip: l10n.meshAuditClear,
           icon: const Icon(AppIcons.delete),
         ),
       ],
@@ -170,7 +164,7 @@ class _MeshAuditPageState extends ConsumerState<MeshAuditPage> {
             children: [
               for (final direction in const ['all', 'outbound', 'inbound'])
                 CapsuleChoiceChip(
-                  label: _directionLabel(direction),
+                  label: _directionLabel(l10n, direction),
                   selected: _direction == direction,
                   onSelected: () {
                     if (_direction == direction) return;
@@ -194,23 +188,23 @@ class _MeshAuditPageState extends ConsumerState<MeshAuditPage> {
         else if (_items.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-            child: Text(_t('暂无互联访问记录。', 'No interconnect access records yet.')),
+            child: Text(l10n.meshAuditEmpty),
           )
         else
           SettingsSection(
             footer: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-              child: Text(_t('共 $_total 条记录（最多显示 200 条）', '$_total records (showing up to 200)')),
+              child: Text(l10n.meshAuditCount(_total)),
             ),
             children: [
-              for (final entry in _items) _auditTile(entry),
+              for (final entry in _items) _auditTile(l10n, entry),
             ],
           ),
       ],
     );
   }
 
-  Widget _auditTile(MeshAuditEntry entry) {
+  Widget _auditTile(L10n l10n, MeshAuditEntry entry) {
     final theme = Theme.of(context);
     final time = DateTime.fromMillisecondsSinceEpoch(entry.timestamp);
     final stamp = '${time.year}-${_two(time.month)}-${_two(time.day)} '
@@ -221,8 +215,8 @@ class _MeshAuditPageState extends ConsumerState<MeshAuditPage> {
       subtitle: [
         stamp,
         '${entry.outbound ? '→' : '←'} ${entry.peerDeviceName.isEmpty ? entry.peerNodeId : entry.peerDeviceName}',
-        '${_kindLabel(entry)} · ${entry.action}',
-        _outcomeLabel(entry) + (entry.errorCode == null ? '' : ' (${entry.errorCode})'),
+        '${_kindLabel(l10n, entry)} · ${entry.action}',
+        _outcomeLabel(l10n, entry) + (entry.errorCode == null ? '' : ' (${entry.errorCode})'),
         if (entry.targetSummary.isNotEmpty) entry.targetSummary,
       ].join('\n'),
       trailing: Icon(
