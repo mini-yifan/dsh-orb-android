@@ -2,6 +2,30 @@
 
 每个版本先中文、后英文。发版时把对应版本的正文（不含版本标题）作为 Release 正文，见 `docs/release.md`。
 
+## 0.2.1 · 2026-12-06
+
+### 中文
+
+#### 新功能
+
+- **跨设备直连文件与轻量命令（Orb Mesh 0.1.12）。** 新增 `remote_fs_*` 与 `remote_exec` 直连工具，查文件、读文档、看照片、传文件或执行单步命令无需唤醒远端后台 Agent；支持同局域网 LAN / P2P 直连加速，并在存储权限探测、写入覆盖警告与大文件按行读取上完成加固。
+- **跨设备审批卡与互联访问记录。** 手机悬浮窗、宠物气泡与主界面均支持渲染主机生成的结构化跨设备审批卡（无主机卡片时不退化展示原始参数）；新增「互联访问记录」页，支持按方向筛选与清空。
+
+#### 改进
+
+- **最短路径路由与实时打断。** `background_agent` 与 `device_agent` 追问默认 `mode: "interrupt"`，可即时打断运行中的任务并确认空闲；未明确停止成功时不再误报已停止，并对齐手机端跨设备“就近执行”路由策略。
+
+### English
+
+#### New
+
+- **Direct cross-device FS & lightweight exec (Orb Mesh 0.1.12).** Adds `remote_fs_*` and `remote_exec` direct tools so listing, searching, reading, viewing photos, transferring files, or running short commands no longer wakes a remote background agent, with LAN / P2P direct transport when available, three-state Android storage probing, overwrite warnings, and streaming line reads.
+- **Cross-device approval cards & access log.** The floating overlay, companion bubble, and main chat now render host-composed cross-device confirmation cards (deferring to in-app approval rather than showing raw arguments when absent), and a new Interconnect Access Log screen lets you filter and clear records.
+
+#### Improvements
+
+- **Shortest-path routing & instant interrupt.** Follow-ups to running `background_agent` or `device_agent` tasks default to `mode: "interrupt"` and verify idle on stop without falsely claiming stopped; phone persona routing now prefers executing work directly on the device where it belongs.
+
 ## 0.2.0 · 2026-12-05
 
 ### 中文
