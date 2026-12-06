@@ -18,22 +18,73 @@ export const inject = ['tools', 'sessionController']
 
 const PRESET = 'phone-background'
 const NOTICE_MAX = 4000
+export const STOP_WAIT_MS = 8000
 const ROLE = 'You are the background worker for the phone Orb. You do not talk to the user. '
   + 'Do the task with the workspace, shell, web and the phone tools you have. '
   + 'When you create files the Orb may need, reply with their paths. Keep the final reply short and factual.'
 const DESCRIPTION = 'Delegate one stretch of work to this phone\'s background mode. '
   + 'Use it for file work, long shell or web work, or anything that should keep running after the user leaves this chat. '
   + 'A new background session runs the phone-background preset and appears in the phone app under the same workspace. '
-  + 'Omit session_id to start a new task; pass the session_id from an earlier result to continue that task. '
-  + 'The call returns once the task is queued. A notice arrives later when the background session is idle; then decide again and tell the user the short result. '
+  + 'Omit session_id to start a new task; pass the session_id from an earlier result to continue or modify that task. '
+  + 'When session_id is currently running, mode defaults to "interrupt": it immediately cancels the running step, drops stale queued follow-ups, and runs the updated task right away. Pass mode: "queue" only if the user explicitly asks to wait for the current task to finish first. '
+  + 'The call returns once accepted. A notice arrives later when the background session is idle; then decide again and tell the user the short result. '
   + 'Do not use this for visible screen work in this chat; use the phone tools here.'
 const STATUS_DESCRIPTION = 'List the background sessions this Orb chat started, with their task, working directory and running or idle status. '
   + 'Does not include sessions from other Orb chats or the main app.'
-const STOP_DESCRIPTION = 'Stop one background session this Orb chat started. '
-  + 'It cancels the current turn; the session stays idle so a later background_agent call with the same session_id can continue it.'
+const STOP_DESCRIPTION = 'Stop one background session this Orb chat started, drop queued follow-ups, and wait briefly to confirm it actually becomes idle. '
+  + 'Never tell the user a background task is stopped unless this tool returns stopped: true.'
 
 /** caller session id -> (background session id -> record) */
 const byCaller = new Map()
+/** session id -> serialization promise tail */
+const sessionLocks = new Map()
+
+async function withSessionLock(sessionId, operation) {
+  const previous = sessionLocks.get(sessionId) ?? Promise.resolve()
+  let release
+  const current = new Promise(resolve => {
+    release = resolve
+  })
+  const tail = previous.then(() => current, () => current)
+  sessionLocks.set(sessionId, tail)
+  await previous.catch(() => undefined)
+  try {
+    return await operation()
+  } finally {
+    release()
+    if (sessionLocks.get(sessionId) === tail) sessionLocks.delete(sessionId)
+  }
+}
+
+function hasPendingInbox(agent) {
+  return (agent?.inbox?.nextTurn?.length ?? 0) > 0 || (agent?.inbox?.nextStep?.length ?? 0) > 0
+}
+
+async function waitForAgentIdle(agent, timeoutMs, signal) {
+  if (agent.status !== 'running') return true
+  if (signal?.aborted) return false
+  let timer
+  let onAbort
+  try {
+    await Promise.race([
+      agent.whenIdle().catch(() => undefined),
+      new Promise(resolve => {
+        timer = setTimeout(resolve, timeoutMs)
+        timer.unref?.()
+      }),
+      ...(signal === undefined ? [] : [
+        new Promise(resolve => {
+          onAbort = () => resolve()
+          signal.addEventListener('abort', onAbort, { once: true })
+        }),
+      ]),
+    ])
+  } finally {
+    if (timer !== undefined) clearTimeout(timer)
+    if (signal !== undefined && onAbort !== undefined) signal.removeEventListener('abort', onAbort)
+  }
+  return agent.status !== 'running'
+}
 
 function callerOf(exec) {
   if (exec.agent === undefined) throw new Error('background_agent requires a calling Orb session')
@@ -81,9 +132,43 @@ function holdsPrompt(agent, requestId) {
   ))
 }
 
-async function waitForIntervalStart(agent, requestId) {
+async function waitForIntervalStart(agent, requestId, signal) {
   for (let attempt = 0; attempt < 100 && holdsPrompt(agent, requestId); attempt += 1) {
-    await new Promise(resolve => setTimeout(resolve, 100))
+    if (signal?.aborted) return
+    await new Promise(resolve => {
+      let onAbort
+      const timer = setTimeout(() => {
+        if (onAbort !== undefined) signal?.removeEventListener('abort', onAbort)
+        resolve()
+      }, 100)
+      if (signal !== undefined) {
+        onAbort = () => {
+          clearTimeout(timer)
+          resolve()
+        }
+        signal.addEventListener('abort', onAbort, { once: true })
+      }
+    })
+  }
+}
+
+async function raceAbort(signal, promise) {
+  if (signal?.aborted) return 'aborted'
+  if (signal === undefined) {
+    await promise
+    return 'done'
+  }
+  let onAbort
+  try {
+    return await Promise.race([
+      promise.then(() => 'done'),
+      new Promise(resolve => {
+        onAbort = () => resolve('aborted')
+        signal.addEventListener('abort', onAbort, { once: true })
+      }),
+    ])
+  } finally {
+    if (onAbort !== undefined) signal.removeEventListener('abort', onAbort)
   }
 }
 
@@ -97,14 +182,16 @@ function noticeText(sessionId, task, outcome, stopped) {
     : capped
 }
 
-async function watchCompletion(ctx, owner, worker, sessionId, task, requestId, record) {
+async function watchCompletion(ctx, owner, worker, sessionId, task, requestId, record, signal) {
   try {
-    await waitForIntervalStart(worker, requestId)
-    await worker.whenIdle()
+    await waitForIntervalStart(worker, requestId, signal)
+    if (signal?.aborted) return
+    if (await raceAbort(signal, worker.whenIdle()) === 'aborted') return
     const outcome = lastAssistantText(worker) ?? 'The background session ended without a final assistant message.'
-    await owner.whenIdle()
+    if (await raceAbort(signal, owner.whenIdle()) === 'aborted') return
     const agents = ctx.get('agents')
     if (agents?.get(owner.id) !== owner) return
+    if (signal?.aborted) return
     const text = noticeText(sessionId, task, outcome, record.stopped === true)
     const source = { kind: 'background-agent', form: 'notice', summary: `Background agent ${sessionId} finished` }
     try {
@@ -115,6 +202,7 @@ async function watchCompletion(ctx, owner, worker, sessionId, task, requestId, r
       owner.followup(createUserMessage({ content: [{ type: 'text', text }], source: { kind: 'user' } }))
     }
   } catch (error) {
+    if (signal?.aborted) return
     try {
       ctx.logger?.warn?.(`background_agent: completion watch failed: ${String(error)}`)
     } catch {
@@ -125,6 +213,26 @@ async function watchCompletion(ctx, owner, worker, sessionId, task, requestId, r
 
 function recordTask(callerId, sessionId, record) {
   callerMap(callerId).set(sessionId, record)
+}
+
+async function inspectSessionHeader(ctx, controller, sessionId, fallbackCwd) {
+  if (typeof controller.inspect === 'function') {
+    const inspected = await controller.inspect(sessionId)
+    if (inspected?.meta !== undefined) return inspected.meta
+  }
+  const liveHeader = ctx.get('agents')?.get(sessionId)?.session?.header
+  if (liveHeader !== undefined) return liveHeader
+  if (typeof controller.resolveAgent === 'function') {
+    const resolved = await controller.resolveAgent(sessionId)
+    if (resolved !== null && typeof resolved === 'object' && 'error' in resolved && resolved.error !== undefined) {
+      throw new Error(`background_agent cannot resolve session "${sessionId}"`)
+    }
+    const target = resolved !== null && typeof resolved === 'object' && 'agent' in resolved
+      ? resolved.agent
+      : resolved
+    if (target?.session?.header !== undefined) return target.session.header
+  }
+  return { agentPreset: PRESET, cwd: fallbackCwd }
 }
 
 function parseCreate(result) {
@@ -139,7 +247,15 @@ export function apply(ctx) {
     description: DESCRIPTION,
     parameters: {
       task: { type: 'string', required: true, description: 'Task for the background session. Be specific about files and the expected result.' },
-      session_id: { type: 'string', description: 'Existing background session from an earlier background_agent result, to continue it.' },
+      session_id: { type: 'string', description: 'Existing background session from an earlier background_agent result, to continue or modify it.' },
+      mode: {
+        type: 'string',
+        enum: ['interrupt', 'queue'],
+        description:
+          'Only used with session_id when that session is currently running. '
+          + '"interrupt" (default): immediately cancel the current step, drop pending queue, and run the updated task. '
+          + '"queue": wait for the current task to finish first (only when the user explicitly asks to wait).',
+      },
       cwd: { type: 'string', description: 'Working directory for a new background session; omit to use this Orb session\'s directory.' },
     },
     output: {
@@ -150,11 +266,19 @@ export function apply(ctx) {
           accepted: { type: 'boolean', required: true },
           created: { type: 'boolean', required: true },
           session_id: { type: 'string', required: true },
+          interrupted: { type: 'boolean' },
+          interrupt_pending: { type: 'boolean' },
         },
       },
       render: (_args, value) => [{
         type: 'text',
-        text: `Background agent ${value.session_id} ${value.created ? 'started' : 'continued'}.`,
+        text: value.created
+          ? `Background agent ${value.session_id} started.`
+          : value.interrupted === true
+            ? `Interrupted the previous step and started the updated task on background agent ${value.session_id}.`
+            : value.interrupt_pending === true
+              ? `Requested stop of the previous step and queued the updated task on background agent ${value.session_id} (it will start as soon as the previous step finishes stopping).`
+              : `Background agent ${value.session_id} continued.`,
       }],
     },
     isConcurrencySafe: () => true,
@@ -165,6 +289,7 @@ export function apply(ctx) {
       rawInput: {
         task: args.task,
         ...(args.session_id === undefined ? {} : { session_id: args.session_id }),
+        ...(args.mode === undefined ? {} : { mode: args.mode }),
         ...(args.cwd === undefined ? {} : { cwd: args.cwd }),
       },
     }),
@@ -173,12 +298,41 @@ export function apply(ctx) {
       const task = typeof args.task === 'string' ? args.task.trim() : ''
       if (task === '') throw new Error('background_agent task must include non-whitespace text')
       const requested = typeof args.session_id === 'string' ? args.session_id.trim() : ''
+      const mode = args.mode ?? 'interrupt'
+      if (mode !== 'interrupt' && mode !== 'queue') {
+        throw new Error(`background_agent mode must be "interrupt" or "queue", not "${String(mode)}"`)
+      }
       const controller = ctx.get('sessionController')
       if (controller === undefined) throw new Error('background_agent: session controller is unavailable')
 
-      let sessionId
-      let created = false
-      let cwd
+      const finishDispatch = async (sessionId, created, cwd, interrupted, interruptPending, previousRecord) => {
+        previousRecord?.watch?.abort()
+        const requestId = `background-agent-${Date.now()}-${Math.random().toString(36).slice(2)}`
+        await controller.prompt({
+          requestId,
+          sessionId,
+          mode: 'queue',
+          content: [{ type: 'text', text: `${task}\n\n${ROLE}` }],
+        }, exec.signal)
+
+        const agents = ctx.get('agents')
+        const owner = agents?.get(caller.id) ?? caller
+        const worker = agents?.get(sessionId)
+        const watch = worker !== undefined ? new AbortController() : undefined
+        const record = { task, cwd, watch, stopped: false }
+        recordTask(caller.id, sessionId, record)
+        if (worker !== undefined && watch !== undefined) {
+          void watchCompletion(ctx, owner, worker, sessionId, task, requestId, record, watch.signal)
+        }
+        return {
+          accepted: true,
+          created,
+          session_id: sessionId,
+          ...(interrupted ? { interrupted: true } : {}),
+          ...(interruptPending ? { interrupt_pending: true } : {}),
+        }
+      }
+
       if (requested === '') {
         const directory = typeof args.cwd === 'string' && args.cwd.trim() !== ''
           ? args.cwd.trim()
@@ -187,42 +341,38 @@ export function apply(ctx) {
           agentPreset: PRESET,
           ...(directory === undefined || directory === '' ? {} : { cwd: directory }),
         })
-        sessionId = parseCreate(result)
-        created = true
-        cwd = directory ?? ''
-      } else {
-        sessionId = requested
-        if (sessionId === caller.id) throw new Error('background_agent cannot target the Orb session itself')
+        const sessionId = parseCreate(result)
+        return finishDispatch(sessionId, true, directory ?? '', false, false, undefined)
+      }
+
+      const sessionId = requested
+      if (sessionId === caller.id) throw new Error('background_agent cannot target the Orb session itself')
+      return withSessionLock(sessionId, async () => {
         const known = byCaller.get(caller.id)?.get(sessionId)
         if (known === undefined) {
           throw new Error(`background_agent can continue only a session this Orb chat started, not "${sessionId}"`)
         }
-        const inspected = await controller.inspect(sessionId)
-        const header = inspected?.meta ?? {}
+        const header = await inspectSessionHeader(ctx, controller, sessionId, known.cwd)
         if (header.origin === 'subagent') throw new Error(`background_agent cannot continue subagent session "${sessionId}"`)
         if (header.agentPreset !== PRESET) {
           throw new Error(`background_agent can continue only a background session, not "${header.agentPreset ?? 'unknown'}"`)
         }
-        cwd = header.cwd ?? known.cwd
-      }
-
-      const requestId = `background-agent-${Date.now()}-${Math.random().toString(36).slice(2)}`
-      await controller.prompt({
-        requestId,
-        sessionId,
-        mode: 'queue',
-        content: [{ type: 'text', text: `${task}\n\n${ROLE}` }],
-      }, exec.signal)
-
-      const agents = ctx.get('agents')
-      const owner = agents?.get(caller.id) ?? caller
-      const worker = agents?.get(sessionId)
-      const record = { task, cwd, watch: undefined, stopped: false }
-      recordTask(caller.id, sessionId, record)
-      if (worker !== undefined) {
-        void watchCompletion(ctx, owner, worker, sessionId, task, requestId, record)
-      }
-      return { accepted: true, created, session_id: sessionId }
+        const cwd = header.cwd ?? known.cwd
+        let interrupted = false
+        let interruptPending = false
+        if (mode === 'interrupt') {
+          const worker = ctx.get('agents')?.get(sessionId)
+          if (worker !== undefined && (worker.status === 'running' || hasPendingInbox(worker))) {
+            known.watch?.abort()
+            known.stopped = false
+            worker.cancel({ kind: 'user' })
+            const settled = await waitForAgentIdle(worker, STOP_WAIT_MS, exec.signal)
+            interrupted = settled
+            interruptPending = !settled
+          }
+        }
+        return finishDispatch(sessionId, false, cwd, interrupted, interruptPending, known)
+      })
     },
   }))
 
@@ -286,15 +436,21 @@ export function apply(ctx) {
         additionalProperties: false,
         properties: {
           accepted: { type: 'boolean', required: true },
+          stopped: { type: 'boolean', required: true },
+          status: { type: 'string', required: true },
           session_id: { type: 'string', required: true },
         },
       },
       render: (_args, value) => [{
         type: 'text',
-        text: `Stopped background agent session ${value.session_id}. The session stays idle.`,
+        text: !value.accepted
+          ? `Could not verify stop for background agent session ${value.session_id} (agent registry unavailable). Do not tell the user it is stopped.`
+          : !value.stopped
+            ? `Requested stop for background agent session ${value.session_id}, but it is still stopping (status: ${value.status}). Do not tell the user it is fully stopped yet; check background_agent_status shortly.`
+            : `Stopped background agent session ${value.session_id}. The session is now idle.`,
       }],
     },
-    isConcurrencySafe: () => true,
+    isConcurrencySafe: () => false,
     presentCall: args => ({
       card: 'generic',
       title: 'Stop background agent',
@@ -305,13 +461,29 @@ export function apply(ctx) {
       const caller = callerOf(exec)
       const sessionId = typeof args.session_id === 'string' ? args.session_id.trim() : ''
       if (sessionId === '') throw new Error('background_agent_stop session_id must be a non-empty id')
-      const known = byCaller.get(caller.id)?.get(sessionId)
-      if (known === undefined) {
-        throw new Error(`background_agent_stop can stop only a session this Orb chat started, not "${sessionId}"`)
-      }
-      known.stopped = true
-      ctx.get('agents')?.get(sessionId)?.cancel({ kind: 'user' })
-      return { accepted: true, session_id: sessionId }
+      return withSessionLock(sessionId, async () => {
+        const known = byCaller.get(caller.id)?.get(sessionId)
+        if (known === undefined) {
+          throw new Error(`background_agent_stop can stop only a session this Orb chat started, not "${sessionId}"`)
+        }
+        known.watch?.abort()
+        const agents = ctx.get('agents')
+        if (agents === undefined) {
+          return { accepted: false, stopped: false, status: 'unknown', session_id: sessionId }
+        }
+        const live = agents.get(sessionId)
+        if (live === undefined) {
+          known.stopped = true
+          return { accepted: true, stopped: true, status: 'idle', session_id: sessionId }
+        }
+        live.cancel({ kind: 'user' })
+        const settled = await waitForAgentIdle(live, STOP_WAIT_MS, exec.signal)
+        if (settled) {
+          known.stopped = true
+          return { accepted: true, stopped: true, status: 'idle', session_id: sessionId }
+        }
+        return { accepted: true, stopped: false, status: 'running', session_id: sessionId }
+      })
     },
   }))
 }
