@@ -125,16 +125,17 @@ def main() -> None:
     apk_name = entry["name"]
     # dsh-orb-<version>-<flavor>.apk -> the stable-name symlink for this flavor.
     latest_name = apk_name.replace(f"{tag[1:]}-", "latest-", 1)
-    tmp = f"/tmp/{APP}-publish-{version_dir}.tar.gz"
+    local_tmp = f"/tmp/{APP}-publish-{version_dir}.tar.gz"
+    remote_tmp = f"/var/tmp/{APP}-publish-{version_dir}.tar.gz"
 
     remote = "\n".join([
         "set -e",
+        f"trap 'rm -f {remote_tmp}' EXIT",
         f"mkdir -p {args.base}/download/{version_dir} {args.base}/download/latest",
-        f"tar -xzf {tmp} -C {args.base}/download/{version_dir} 2>/dev/null || true",
+        f"tar -xzf {remote_tmp} -C {args.base}/download/{version_dir} 2>/dev/null || true",
         f"find {args.base} -name '._*' -delete",
         f"cp {args.base}/download/{version_dir}/update.json {args.base}/update.json",
         f"ln -sfn ../{version_dir}/{apk_name} {args.base}/download/latest/{latest_name}",
-        f"rm -f {tmp}",
         "remote=$(sha256sum "
         f"{args.base}/download/{version_dir}/{apk_name} | cut -d' ' -f1)",
         f"local={entry['sha256']}",
@@ -149,16 +150,16 @@ def main() -> None:
 
     if args.dry_run:
         print("--- dry run: would run ---")
-        print(f"tar -czf {tmp} -C {dist} " + " ".join(p.name for p in files))
-        print(f"scp {tmp} {args.host}:{tmp}")
+        print(f"tar -czf {local_tmp} -C {dist} " + " ".join(p.name for p in files))
+        print(f"scp {local_tmp} {args.host}:{remote_tmp}")
         print(remote)
         print("--- nothing changed ---")
         return
 
-    run(["tar", "-czf", tmp, "-C", str(dist), *[p.name for p in files]], dry=False)
-    run(["scp", tmp, f"{args.host}:{tmp}"], dry=False)
+    run(["tar", "-czf", local_tmp, "-C", str(dist), *[p.name for p in files]], dry=False)
+    run(["scp", local_tmp, f"{args.host}:{remote_tmp}"], dry=False)
     ssh_run(args.host, remote, dry=False)
-    pathlib.Path(tmp).unlink(missing_ok=True)
+    pathlib.Path(local_tmp).unlink(missing_ok=True)
     print("done: https://dshorb.top/app/update.json now serves", manifest["version"])
 
 

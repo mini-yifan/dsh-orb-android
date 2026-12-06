@@ -126,15 +126,17 @@ def publish_github(tag: str, title: str, notes: str, files: list[pathlib.Path]) 
 
 
 def finalize(version: str, bin_name: str, zip_name: str) -> None:
+    apk_name = f"{bin_name[:-4]}.apk"
     script = f"""
 set -e
-cd /tmp && rm -rf orb-pub && mkdir orb-pub && cd orb-pub
+WORK=/var/tmp/orb-pub
+trap 'rm -rf "$WORK"' EXIT
+rm -rf "$WORK" && mkdir -p "$WORK" && cd "$WORK"
 aliyun oss cp oss://{BUCKET}/app/download/{version}/{bin_name} ./{bin_name} -f >/dev/null
-cp {bin_name} {bin_name[:-4]}.apk
 python3 - <<'PY'
 import zipfile
 with zipfile.ZipFile("{zip_name}", "w", compression=zipfile.ZIP_STORED) as z:
-    z.write("{bin_name[:-4]}.apk", arcname="{bin_name[:-4]}.apk")
+    z.write("{bin_name}", arcname="{apk_name}")
 PY
 curl -s {PUBLIC}/app/update.json -o update.json
 BINSHA=$(sha256sum {bin_name} | cut -d' ' -f1)
@@ -142,13 +144,12 @@ ZIPSHA=$(sha256sum {zip_name} | cut -d' ' -f1)
 printf '%s  %s\\n%s  %s\\n' "$BINSHA" {bin_name} "$ZIPSHA" {zip_name} > SHA256SUMS
 aliyun oss cp {zip_name} oss://{BUCKET}/app/download/{version}/{zip_name} -f >/dev/null
 aliyun oss cp SHA256SUMS oss://{BUCKET}/app/download/{version}/SHA256SUMS -f >/dev/null
-mkdir -p {MIRROR}/download/{version}
+mkdir -p {MIRROR}/download/{version} {MIRROR}/download/latest
 cp {bin_name} {zip_name} update.json SHA256SUMS {MIRROR}/download/{version}/
-# 官网直接下载 APK（服务器的 Caddy 允许 .apk）；硬链接省一份空间。
-ln {bin_name[:-4]}.apk {MIRROR}/download/{version}/{bin_name[:-4]}.apk 2>/dev/null || cp {bin_name[:-4]}.apk {MIRROR}/download/{version}/
-ln -sfn ../{version}/{bin_name[:-4]}.apk {MIRROR}/download/latest/dsh-orb-latest-arm64.apk
+# 官网直接下载 APK（服务器的 Caddy 允许 .apk）；同一 ext4 分区内硬链接省一份空间。
+ln -f {MIRROR}/download/{version}/{bin_name} {MIRROR}/download/{version}/{apk_name} 2>/dev/null || cp {bin_name} {MIRROR}/download/{version}/{apk_name}
+ln -sfn ../{version}/{apk_name} {MIRROR}/download/latest/dsh-orb-latest-arm64.apk
 cp update.json {MIRROR}/update.json
-rm -rf /tmp/orb-pub
 echo -n 'oss manifest: '; curl -s {PUBLIC}/app/update.json | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d["version"], d["assets"]["arm64"]["name"])'
 echo -n 'oss zip: '; curl -s -o /dev/null -w '%{{http_code}}\\n' {PUBLIC}/app/download/{version}/{zip_name}
 """
