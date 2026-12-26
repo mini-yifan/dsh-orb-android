@@ -13659,6 +13659,155 @@ class L10nEn extends L10n {
   String get meshAuditKindRead => 'Read';
 
   @override
+  String get meshMemorySectionTitle => 'Cross-device Super Memory';
+
+  @override
+  String get meshMemorySectionFooter =>
+      'Zero memory data is stored on the server by default; all sync traffic is E2EE with your device-group key. Independent from Companion House memory.';
+
+  @override
+  String get meshMemoryEnabled => 'Enable cross-device Super Memory';
+
+  @override
+  String get meshMemoryEnabledHint =>
+      'Automatically remembers floating-orb work (including sub-agents) and preferences, syncing to other online devices on your account.';
+
+  @override
+  String get meshMemoryMailbox => 'Offline encrypted mailbox (off by default)';
+
+  @override
+  String get meshMemoryMailboxHint =>
+      'Off by default (0 bytes on server). Without an always-on PC, enabling this caches AES-256-GCM ciphertext only; the server cannot decrypt it, stores no files, and deletes each envelope after devices acknowledge receipt.';
+
+  @override
+  String get meshMemoryIncognito => 'Temporary incognito mode';
+
+  @override
+  String get meshMemoryIncognitoHint =>
+      'While on, the current chat is neither saved to Super Memory nor synced to other devices.';
+
+  @override
+  String get meshMemoryOpenBook => 'Open Super Memory';
+
+  @override
+  String meshMemoryBookSummary(int episodes, int facts) {
+    return '$episodes episodes · $facts facts';
+  }
+
+  @override
+  String get meshMemorySyncNow => 'Sync memories now';
+
+  @override
+  String get meshMemorySyncHint =>
+      'Reconcile latest memories with online devices (and the encrypted mailbox if enabled).';
+
+  @override
+  String get meshMemorySynced => 'Cross-device memory reconciliation complete.';
+
+  @override
+  String get meshBackupSectionTitle => 'Memory-driven file backup';
+
+  @override
+  String get meshBackupSectionFooter =>
+      'When an original computer is offline, your phone uses memory receipts to continue work on the backup device accurately; unbacked files are never searched blindly.';
+
+  @override
+  String get meshBackupEnabled => 'Enable task file backup';
+
+  @override
+  String get meshBackupEnabledHint =>
+      'Encrypts and transfers files edited by the orb or explicitly requested for backup to your chosen backup device.';
+
+  @override
+  String get meshBackupTarget => 'Backup device';
+
+  @override
+  String get meshBackupTargetNone => 'None (memory only)';
+
+  @override
+  String meshBackupTargetHint(String name) {
+    return 'Current: $name (pick an always-on PC or cloud PC; offline targets are honestly marked not backed up)';
+  }
+
+  @override
+  String get meshBackupTargetDialogTitle => 'Choose backup device';
+
+  @override
+  String get meshBackupTargetDialogHint =>
+      'The target does not need to be online 24/7: if online it uploads right away; if offline, memory records it as not backed up.';
+
+  @override
+  String meshBackupUsage(int maxMb, int count, int usedMb) {
+    return 'Max file $maxMb MB · Local backups: $count ($usedMb MB)';
+  }
+
+  @override
+  String get meshMemoryPageTitle => 'Super Memory';
+
+  @override
+  String get meshMemoryPageSubtitle => 'Shared cross-device memory';
+
+  @override
+  String get meshMemoryIndependentNotice =>
+      'Cross-device Super Memory is completely independent from Companion House memory. Edits or forgotten items sync and delete across all devices.';
+
+  @override
+  String get meshMemorySearchHint => 'Search filenames, episodes, or preferences…';
+
+  @override
+  String get meshMemoryFilterAll => 'All';
+
+  @override
+  String get meshMemoryFilterEpisode => 'Episodes';
+
+  @override
+  String get meshMemoryFilterFact => 'Facts';
+
+  @override
+  String get meshMemoryEmpty => 'No matching Super Memory items.';
+
+  @override
+  String get meshMemoryAddTitle => 'Add a memory';
+
+  @override
+  String get meshMemoryAddHint => 'For example: default slide style, or an important folder path.';
+
+  @override
+  String get meshMemoryEditTitle => 'Edit memory';
+
+  @override
+  String get meshMemoryForgetTitle => 'Forget this memory?';
+
+  @override
+  String get meshMemoryForgetConfirm =>
+      'Forgetting broadcasts a tombstone to all devices and removes this item permanently so agents stop using it.';
+
+  @override
+  String get meshMemoryForgetDeleteBackup => 'Also delete corresponding backup file copy on the backup device';
+
+  @override
+  String get meshMemoryForgetAction => 'Forget';
+
+  @override
+  String meshMemoryBackedUpBadge(String device) {
+    return 'Backed up to $device';
+  }
+
+  @override
+  String get meshMemoryNotBackedUpBadge => 'Memory only (not backed up)';
+
+  @override
+  String meshMemorySourcePrefix(String device) {
+    return 'From: $device';
+  }
+
+  @override
+  String get meshMemoryKindEpisode => 'Episode';
+
+  @override
+  String get meshMemoryKindFact => 'Fact';
+
+  @override
   String get modeSheetTitle => 'Mode';
 
   @override

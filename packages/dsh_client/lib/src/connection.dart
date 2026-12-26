@@ -384,6 +384,17 @@ class DshConnection {
     );
   }
 
+  /// PUTs one JSON body and returns the raw response (any status).
+  Future<DshHttpResponse> putJson(String path, Object? body, {Duration? timeout}) {
+    return _exchange(
+      'PUT',
+      resolve(path),
+      body: utf8.encode(jsonEncode(body)),
+      contentType: 'application/json',
+      timeout: timeout,
+    );
+  }
+
   /// An explicitly selected streaming POST, used by OH speech. It preserves
   /// this connection's client, Host and cookie policy. Redirects are refused.
   /// [headerTimeout] bounds connection/headers; [idleTimeout] bounds an active

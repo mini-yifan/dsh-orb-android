@@ -592,6 +592,58 @@ class MeshApi {
 
   Future<void> rename(String name) async => _post('/name', {'name': name});
 
+  Future<MeshMemoryStatus> memoryStatus() async =>
+      MeshMemoryStatus.fromJson(await _get('/memory/status'));
+
+  Future<MeshMemoryPrefs> updateMemoryPrefs(Map<String, Object?> patch) async =>
+      MeshMemoryPrefs.fromJson(await _put('/memory/prefs', patch));
+
+  Future<MeshMemoryStatus> setMemoryIncognito(bool enabled, {String? sessionId}) async =>
+      MeshMemoryStatus.fromJson(await _post('/memory/incognito', {
+        'enabled': enabled,
+        if (sessionId != null && sessionId.isNotEmpty) 'sessionId': sessionId,
+      }));
+
+  Future<List<MeshMemoryItem>> memoryItems({String? q, String kind = 'all', int limit = 80}) async {
+    final body = await _get('/memory/items', query: {
+      'kind': kind,
+      'limit': '$limit',
+      if (q != null && q.trim().isNotEmpty) 'q': q.trim(),
+    });
+    return [for (final item in _list(body['items'])) MeshMemoryItem.fromJson(item)];
+  }
+
+  Future<MeshMemoryItem> addMemory(String content, {String category = 'note'}) async =>
+      MeshMemoryItem.fromJson(await _post('/memory/items', {'content': content, 'category': category}));
+
+  Future<MeshMemoryItem> updateMemory(String kind, String id, Map<String, Object?> patch) async =>
+      MeshMemoryItem.fromJson(await _put('/memory/items/${_segment(kind)}/${_segment(id)}', patch));
+
+  Future<void> forgetMemory(String kind, String id, {bool deleteBackup = false}) async {
+    await _delete('/memory/items/${_segment(kind)}/${_segment(id)}', query: {
+      if (deleteBackup) 'deleteBackup': 'true',
+    });
+  }
+
+  Future<Map<String, Object?>> syncMemory() async =>
+      _post('/memory/sync', const <String, Object?>{});
+
+  Future<MeshBackupStatus> backupStatus() async =>
+      MeshBackupStatus.fromJson(await _get('/backup/status'));
+
+  Future<MeshBackupPrefs> updateBackupPrefs(Map<String, Object?> patch) async =>
+      MeshBackupPrefs.fromJson(await _put('/backup/prefs', patch));
+
+  Future<Map<String, Object?>> _put(String path, Object? body) async {
+    final response = await connection.putJson('$_root$path', body);
+    return _decode(response);
+  }
+
+  Future<Map<String, Object?>> _delete(String path, {Map<String, String>? query}) async {
+    final response = await connection.delete('$_root$path', query: query);
+    return _decode(response);
+  }
+
   Future<Map<String, Object?>> _get(String path, {Map<String, String>? query}) async {
     final response = await connection.get('$_root$path', query: query);
     return _decode(response);
@@ -817,4 +869,193 @@ String _arguments(Object? value) {
   } catch (_) {
     return '$value';
   }
+}
+
+class MeshMemoryPrefs {
+  const MeshMemoryPrefs({
+    this.enabled = true,
+    this.offlineMailboxEnabled = false,
+    this.smartPeekEnabled = true,
+    this.incognito = false,
+  });
+
+  factory MeshMemoryPrefs.fromJson(Object? raw) {
+    final json = _record(raw);
+    return MeshMemoryPrefs(
+      enabled: json['enabled'] != false,
+      offlineMailboxEnabled: json['offlineMailboxEnabled'] == true,
+      smartPeekEnabled: json['smartPeekEnabled'] != false,
+      incognito: json['incognito'] == true,
+    );
+  }
+
+  final bool enabled;
+  final bool offlineMailboxEnabled;
+  final bool smartPeekEnabled;
+  final bool incognito;
+}
+
+class MeshMemoryStatus {
+  const MeshMemoryStatus({
+    required this.prefs,
+    this.episodeCount = 0,
+    this.factCount = 0,
+    this.pendingMailboxCount = 0,
+    this.lastSyncAt,
+    this.serverStorageMode = 'zero-storage',
+  });
+
+  factory MeshMemoryStatus.fromJson(Object? raw) {
+    final json = _record(raw);
+    return MeshMemoryStatus(
+      prefs: MeshMemoryPrefs.fromJson(json['prefs']),
+      episodeCount: _integer(json['episodeCount']),
+      factCount: _integer(json['factCount']),
+      pendingMailboxCount: _integer(json['pendingMailboxCount']),
+      lastSyncAt: _integerOrNull(json['lastSyncAt']),
+      serverStorageMode: _string(json['serverStorageMode'], 'zero-storage'),
+    );
+  }
+
+  final MeshMemoryPrefs prefs;
+  final int episodeCount;
+  final int factCount;
+  final int pendingMailboxCount;
+  final int? lastSyncAt;
+  final String serverStorageMode;
+
+  int get totalCount => episodeCount + factCount;
+}
+
+class MeshMemoryArtifact {
+  const MeshMemoryArtifact({
+    required this.fileName,
+    required this.originPath,
+    required this.backupStatus,
+    this.backupDeviceName,
+    this.backupPath,
+    this.smartPeek,
+  });
+
+  factory MeshMemoryArtifact.fromJson(Object? raw) {
+    final json = _record(raw);
+    final backup = _record(json['backup']);
+    return MeshMemoryArtifact(
+      fileName: _string(json['fileName']),
+      originPath: _string(json['originPath']),
+      backupStatus: _string(json['backupStatus'], 'skipped'),
+      backupDeviceName: _stringOrNull(backup['deviceName']),
+      backupPath: _stringOrNull(backup['backupPath']),
+      smartPeek: _stringOrNull(json['smartPeek']),
+    );
+  }
+
+  final String fileName;
+  final String originPath;
+  final String backupStatus;
+  final String? backupDeviceName;
+  final String? backupPath;
+  final String? smartPeek;
+
+  bool get isBackedUp => backupDeviceName != null && backupDeviceName!.isNotEmpty;
+}
+
+class MeshMemoryItem {
+  const MeshMemoryItem({
+    required this.id,
+    required this.kind,
+    required this.originNodeId,
+    required this.originDeviceName,
+    required this.updatedAt,
+    this.title = '',
+    this.summary = '',
+    this.content = '',
+    this.category = 'note',
+    this.artifacts = const [],
+  });
+
+  factory MeshMemoryItem.fromJson(Object? raw) {
+    final json = _record(raw);
+    return MeshMemoryItem(
+      id: _string(json['id']),
+      kind: _string(json['kind'], 'fact'),
+      originNodeId: _string(json['originNodeId']),
+      originDeviceName: _string(json['originDeviceName']),
+      updatedAt: _integer(json['updatedAt']),
+      title: _string(json['title']),
+      summary: _string(json['summary']),
+      content: _string(json['content']),
+      category: _string(json['category'], 'note'),
+      artifacts: [for (final a in _list(json['artifacts'])) MeshMemoryArtifact.fromJson(a)],
+    );
+  }
+
+  final String id;
+  final String kind;
+  final String originNodeId;
+  final String originDeviceName;
+  final int updatedAt;
+  final String title;
+  final String summary;
+  final String content;
+  final String category;
+  final List<MeshMemoryArtifact> artifacts;
+
+  bool get isEpisode => kind == 'episode';
+  bool get hasBackup => artifacts.any((a) => a.isBackedUp);
+  String get displayText => isEpisode ? (title.isEmpty ? summary : '$title\n$summary') : content;
+}
+
+class MeshBackupPrefs {
+  const MeshBackupPrefs({
+    this.enabled = false,
+    this.targetNodeId,
+    this.backupDir,
+    this.maxFileBytes = 100 * 1024 * 1024,
+    this.quotaBytes = 10 * 1024 * 1024 * 1024,
+  });
+
+  factory MeshBackupPrefs.fromJson(Object? raw) {
+    final json = _record(raw);
+    return MeshBackupPrefs(
+      enabled: json['enabled'] == true,
+      targetNodeId: _stringOrNull(json['targetNodeId']),
+      backupDir: _stringOrNull(json['backupDir']),
+      maxFileBytes: _integer(json['maxFileBytes'], 100 * 1024 * 1024),
+      quotaBytes: _integer(json['quotaBytes'], 10 * 1024 * 1024 * 1024),
+    );
+  }
+
+  final bool enabled;
+  final String? targetNodeId;
+  final String? backupDir;
+  final int maxFileBytes;
+  final int quotaBytes;
+}
+
+class MeshBackupStatus {
+  const MeshBackupStatus({
+    required this.prefs,
+    this.targetNodeName,
+    this.targetOnline = false,
+    this.localUsedBytes = 0,
+    this.localFileCount = 0,
+  });
+
+  factory MeshBackupStatus.fromJson(Object? raw) {
+    final json = _record(raw);
+    return MeshBackupStatus(
+      prefs: MeshBackupPrefs.fromJson(json['prefs']),
+      targetNodeName: _stringOrNull(json['targetNodeName']),
+      targetOnline: json['targetOnline'] == true,
+      localUsedBytes: _integer(json['localUsedBytes']),
+      localFileCount: _integer(json['localFileCount']),
+    );
+  }
+
+  final MeshBackupPrefs prefs;
+  final String? targetNodeName;
+  final bool targetOnline;
+  final int localUsedBytes;
+  final int localFileCount;
 }

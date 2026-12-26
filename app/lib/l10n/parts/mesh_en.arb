@@ -106,5 +106,92 @@
   "meshAuditKindTransfer": "Transfer",
   "meshAuditKindManage": "Manage",
   "meshAuditKindExec": "Command",
-  "meshAuditKindRead": "Read"
+  "meshAuditKindRead": "Read",
+  "meshMemorySectionTitle": "Cross-device Super Memory",
+  "meshMemorySectionFooter": "Zero memory data is stored on the server by default; all sync traffic is E2EE with your device-group key. Independent from Companion House memory.",
+  "meshMemoryEnabled": "Enable cross-device Super Memory",
+  "meshMemoryEnabledHint": "Automatically remembers floating-orb work (including sub-agents) and preferences, syncing to other online devices on your account.",
+  "meshMemoryMailbox": "Offline encrypted mailbox (off by default)",
+  "meshMemoryMailboxHint": "Off by default (0 bytes on server). Without an always-on PC, enabling this caches AES-256-GCM ciphertext only; the server cannot decrypt it, stores no files, and deletes each envelope after devices acknowledge receipt.",
+  "meshMemoryIncognito": "Temporary incognito mode",
+  "meshMemoryIncognitoHint": "While on, the current chat is neither saved to Super Memory nor synced to other devices.",
+  "meshMemoryOpenBook": "Open Super Memory",
+  "meshMemoryBookSummary": "{episodes} episodes · {facts} facts",
+  "@meshMemoryBookSummary": {
+    "placeholders": {
+      "episodes": {
+        "type": "int"
+      },
+      "facts": {
+        "type": "int"
+      }
+    }
+  },
+  "meshMemorySyncNow": "Sync memories now",
+  "meshMemorySyncHint": "Reconcile latest memories with online devices (and the encrypted mailbox if enabled).",
+  "meshMemorySynced": "Cross-device memory reconciliation complete.",
+  "meshBackupSectionTitle": "Memory-driven file backup",
+  "meshBackupSectionFooter": "When an original computer is offline, your phone uses memory receipts to continue work on the backup device accurately; unbacked files are never searched blindly.",
+  "meshBackupEnabled": "Enable task file backup",
+  "meshBackupEnabledHint": "Encrypts and transfers files edited by the orb or explicitly requested for backup to your chosen backup device.",
+  "meshBackupTarget": "Backup device",
+  "meshBackupTargetNone": "None (memory only)",
+  "meshBackupTargetHint": "Current: {name} (pick an always-on PC or cloud PC; offline targets are honestly marked not backed up)",
+  "@meshBackupTargetHint": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "meshBackupTargetDialogTitle": "Choose backup device",
+  "meshBackupTargetDialogHint": "The target does not need to be online 24/7: if online it uploads right away; if offline, memory records it as not backed up.",
+  "meshBackupUsage": "Max file {maxMb} MB · Local backups: {count} ({usedMb} MB)",
+  "@meshBackupUsage": {
+    "placeholders": {
+      "maxMb": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      },
+      "usedMb": {
+        "type": "int"
+      }
+    }
+  },
+  "meshMemoryPageTitle": "Super Memory",
+  "meshMemoryPageSubtitle": "Shared cross-device memory",
+  "meshMemoryIndependentNotice": "Cross-device Super Memory is completely independent from Companion House memory. Edits or forgotten items sync and delete across all devices.",
+  "meshMemorySearchHint": "Search filenames, episodes, or preferences…",
+  "meshMemoryFilterAll": "All",
+  "meshMemoryFilterEpisode": "Episodes",
+  "meshMemoryFilterFact": "Facts",
+  "meshMemoryEmpty": "No matching Super Memory items.",
+  "meshMemoryAddTitle": "Add a memory",
+  "meshMemoryAddHint": "For example: default slide style, or an important folder path.",
+  "meshMemoryEditTitle": "Edit memory",
+  "meshMemoryForgetTitle": "Forget this memory?",
+  "meshMemoryForgetConfirm": "Forgetting broadcasts a tombstone to all devices and removes this item permanently so agents stop using it.",
+  "meshMemoryForgetDeleteBackup": "Also delete corresponding backup file copy on the backup device",
+  "meshMemoryForgetAction": "Forget",
+  "meshMemoryBackedUpBadge": "Backed up to {device}",
+  "@meshMemoryBackedUpBadge": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "meshMemoryNotBackedUpBadge": "Memory only (not backed up)",
+  "meshMemorySourcePrefix": "From: {device}",
+  "@meshMemorySourcePrefix": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "meshMemoryKindEpisode": "Episode",
+  "meshMemoryKindFact": "Fact"
 }

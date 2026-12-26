@@ -12935,6 +12935,145 @@ class L10nZh extends L10n {
   String get meshAuditKindRead => '读取';
 
   @override
+  String get meshMemorySectionTitle => '跨端超级记忆';
+
+  @override
+  String get meshMemorySectionFooter => '默认不在服务器保存任何记忆数据；所有跨端同步均通过设备群密钥端到端加密。独立于伙伴小屋本地记忆。';
+
+  @override
+  String get meshMemoryEnabled => '开启跨端超级记忆';
+
+  @override
+  String get meshMemoryEnabledHint => '自动记录悬浮球模式（含后台子 Agent）做过的事和关键偏好，同步给同账号的其他在线设备。';
+
+  @override
+  String get meshMemoryMailbox => '离线加密暂存信箱（默认关闭）';
+
+  @override
+  String get meshMemoryMailboxHint => '默认关闭（服务器 0 落盘）。如果没有常开电脑，打开后设备离线前会把密文暂存在服务器，其他设备拉取后立即物理删除（绝不存文件）。';
+
+  @override
+  String get meshMemoryIncognito => '临时无痕模式';
+
+  @override
+  String get meshMemoryIncognitoHint => '打开后当前对话不会写入超级记忆，也不会同步给其他设备。';
+
+  @override
+  String get meshMemoryOpenBook => '查看超级记忆本';
+
+  @override
+  String meshMemoryBookSummary(int episodes, int facts) {
+    return '已记录 $episodes 条工作事件 · $facts 条长期偏好';
+  }
+
+  @override
+  String get meshMemorySyncNow => '立即同步记忆';
+
+  @override
+  String get meshMemorySyncHint => '马上与其他在线设备（以及已开启的密文信箱）对账最新记忆。';
+
+  @override
+  String get meshMemorySynced => '已完成跨端记忆对账。';
+
+  @override
+  String get meshBackupSectionTitle => '记忆驱动的文件备份';
+
+  @override
+  String get meshBackupSectionFooter => '当原电脑离线时，手机可依据记忆里的备份记录精准调度备份设备继续编辑；未备份的文件绝不会瞎翻备份机。';
+
+  @override
+  String get meshBackupEnabled => '开启任务文件备份';
+
+  @override
+  String get meshBackupEnabledHint => '悬浮球改完文件或主动指定备份时，高速加密备份到下方指定的备份设备。';
+
+  @override
+  String get meshBackupTarget => '指定备份设备';
+
+  @override
+  String get meshBackupTargetNone => '不指定（仅记录记忆，不上传文件）';
+
+  @override
+  String meshBackupTargetHint(String name) {
+    return '当前：$name（建议选常开电脑或云电脑；离线时老实记为未备份）';
+  }
+
+  @override
+  String get meshBackupTargetDialogTitle => '选择备份设备';
+
+  @override
+  String get meshBackupTargetDialogHint => '备份不要求对方 24 小时在线：备份时在线就立刻高速上传，离线则仅记录记忆并标注未备份。';
+
+  @override
+  String meshBackupUsage(int maxMb, int count, int usedMb) {
+    return '单文件上限 $maxMb MB · 本机已存 $count 个备份（$usedMb MB）';
+  }
+
+  @override
+  String get meshMemoryPageTitle => '超级记忆本';
+
+  @override
+  String get meshMemoryPageSubtitle => '跨端互联共享记忆';
+
+  @override
+  String get meshMemoryIndependentNotice => '跨端超级记忆独立于伙伴小屋本地记忆。在这里修改或忘掉一条记忆，会同步更新/真删到账号下的所有设备。';
+
+  @override
+  String get meshMemorySearchHint => '搜索文件名、事件或偏好…';
+
+  @override
+  String get meshMemoryFilterAll => '全部';
+
+  @override
+  String get meshMemoryFilterEpisode => '工作事件';
+
+  @override
+  String get meshMemoryFilterFact => '长期偏好';
+
+  @override
+  String get meshMemoryEmpty => '暂无符合条件的超级记忆。';
+
+  @override
+  String get meshMemoryAddTitle => '添加一条记忆';
+
+  @override
+  String get meshMemoryAddHint => '例如：汇报 PPT 默认用深色简洁风格，或记下重要路径。';
+
+  @override
+  String get meshMemoryEditTitle => '修改记忆';
+
+  @override
+  String get meshMemoryForgetTitle => '忘掉这条记忆？';
+
+  @override
+  String get meshMemoryForgetConfirm => '确认后会通过墓碑标记同步到所有在线设备并彻底删除，不再被 Agent 读取。';
+
+  @override
+  String get meshMemoryForgetDeleteBackup => '同时删除备份设备上的对应文件副本';
+
+  @override
+  String get meshMemoryForgetAction => '忘掉';
+
+  @override
+  String meshMemoryBackedUpBadge(String device) {
+    return '已备份至 $device';
+  }
+
+  @override
+  String get meshMemoryNotBackedUpBadge => '仅记录记忆（未备份）';
+
+  @override
+  String meshMemorySourcePrefix(String device) {
+    return '来源：$device';
+  }
+
+  @override
+  String get meshMemoryKindEpisode => '工作事件';
+
+  @override
+  String get meshMemoryKindFact => '长期偏好';
+
+  @override
   String get modeSheetTitle => '模式';
 
   @override

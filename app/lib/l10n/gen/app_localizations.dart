@@ -24048,6 +24048,264 @@ abstract class L10n {
   /// **'读取'**
   String get meshAuditKindRead;
 
+  /// No description provided for @meshMemorySectionTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'跨端超级记忆'**
+  String get meshMemorySectionTitle;
+
+  /// No description provided for @meshMemorySectionFooter.
+  ///
+  /// In zh, this message translates to:
+  /// **'默认不在服务器保存任何记忆数据；所有跨端同步均通过设备群密钥端到端加密。独立于伙伴小屋本地记忆。'**
+  String get meshMemorySectionFooter;
+
+  /// No description provided for @meshMemoryEnabled.
+  ///
+  /// In zh, this message translates to:
+  /// **'开启跨端超级记忆'**
+  String get meshMemoryEnabled;
+
+  /// No description provided for @meshMemoryEnabledHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动记录悬浮球模式（含后台子 Agent）做过的事和关键偏好，同步给同账号的其他在线设备。'**
+  String get meshMemoryEnabledHint;
+
+  /// No description provided for @meshMemoryMailbox.
+  ///
+  /// In zh, this message translates to:
+  /// **'离线加密暂存信箱（默认关闭）'**
+  String get meshMemoryMailbox;
+
+  /// No description provided for @meshMemoryMailboxHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'默认关闭（服务器 0 落盘）。如果没有常开电脑，打开后设备离线前会把密文暂存在服务器，其他设备拉取后立即物理删除（绝不存文件）。'**
+  String get meshMemoryMailboxHint;
+
+  /// No description provided for @meshMemoryIncognito.
+  ///
+  /// In zh, this message translates to:
+  /// **'临时无痕模式'**
+  String get meshMemoryIncognito;
+
+  /// No description provided for @meshMemoryIncognitoHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开后当前对话不会写入超级记忆，也不会同步给其他设备。'**
+  String get meshMemoryIncognitoHint;
+
+  /// No description provided for @meshMemoryOpenBook.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看超级记忆本'**
+  String get meshMemoryOpenBook;
+
+  /// No description provided for @meshMemoryBookSummary.
+  ///
+  /// In zh, this message translates to:
+  /// **'已记录 {episodes} 条工作事件 · {facts} 条长期偏好'**
+  String meshMemoryBookSummary(int episodes, int facts);
+
+  /// No description provided for @meshMemorySyncNow.
+  ///
+  /// In zh, this message translates to:
+  /// **'立即同步记忆'**
+  String get meshMemorySyncNow;
+
+  /// No description provided for @meshMemorySyncHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'马上与其他在线设备（以及已开启的密文信箱）对账最新记忆。'**
+  String get meshMemorySyncHint;
+
+  /// No description provided for @meshMemorySynced.
+  ///
+  /// In zh, this message translates to:
+  /// **'已完成跨端记忆对账。'**
+  String get meshMemorySynced;
+
+  /// No description provided for @meshBackupSectionTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'记忆驱动的文件备份'**
+  String get meshBackupSectionTitle;
+
+  /// No description provided for @meshBackupSectionFooter.
+  ///
+  /// In zh, this message translates to:
+  /// **'当原电脑离线时，手机可依据记忆里的备份记录精准调度备份设备继续编辑；未备份的文件绝不会瞎翻备份机。'**
+  String get meshBackupSectionFooter;
+
+  /// No description provided for @meshBackupEnabled.
+  ///
+  /// In zh, this message translates to:
+  /// **'开启任务文件备份'**
+  String get meshBackupEnabled;
+
+  /// No description provided for @meshBackupEnabledHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'悬浮球改完文件或主动指定备份时，高速加密备份到下方指定的备份设备。'**
+  String get meshBackupEnabledHint;
+
+  /// No description provided for @meshBackupTarget.
+  ///
+  /// In zh, this message translates to:
+  /// **'指定备份设备'**
+  String get meshBackupTarget;
+
+  /// No description provided for @meshBackupTargetNone.
+  ///
+  /// In zh, this message translates to:
+  /// **'不指定（仅记录记忆，不上传文件）'**
+  String get meshBackupTargetNone;
+
+  /// No description provided for @meshBackupTargetHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前：{name}（建议选常开电脑或云电脑；离线时老实记为未备份）'**
+  String meshBackupTargetHint(String name);
+
+  /// No description provided for @meshBackupTargetDialogTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择备份设备'**
+  String get meshBackupTargetDialogTitle;
+
+  /// No description provided for @meshBackupTargetDialogHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'备份不要求对方 24 小时在线：备份时在线就立刻高速上传，离线则仅记录记忆并标注未备份。'**
+  String get meshBackupTargetDialogHint;
+
+  /// No description provided for @meshBackupUsage.
+  ///
+  /// In zh, this message translates to:
+  /// **'单文件上限 {maxMb} MB · 本机已存 {count} 个备份（{usedMb} MB）'**
+  String meshBackupUsage(int maxMb, int count, int usedMb);
+
+  /// No description provided for @meshMemoryPageTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'超级记忆本'**
+  String get meshMemoryPageTitle;
+
+  /// No description provided for @meshMemoryPageSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'跨端互联共享记忆'**
+  String get meshMemoryPageSubtitle;
+
+  /// No description provided for @meshMemoryIndependentNotice.
+  ///
+  /// In zh, this message translates to:
+  /// **'跨端超级记忆独立于伙伴小屋本地记忆。在这里修改或忘掉一条记忆，会同步更新/真删到账号下的所有设备。'**
+  String get meshMemoryIndependentNotice;
+
+  /// No description provided for @meshMemorySearchHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索文件名、事件或偏好…'**
+  String get meshMemorySearchHint;
+
+  /// No description provided for @meshMemoryFilterAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部'**
+  String get meshMemoryFilterAll;
+
+  /// No description provided for @meshMemoryFilterEpisode.
+  ///
+  /// In zh, this message translates to:
+  /// **'工作事件'**
+  String get meshMemoryFilterEpisode;
+
+  /// No description provided for @meshMemoryFilterFact.
+  ///
+  /// In zh, this message translates to:
+  /// **'长期偏好'**
+  String get meshMemoryFilterFact;
+
+  /// No description provided for @meshMemoryEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂无符合条件的超级记忆。'**
+  String get meshMemoryEmpty;
+
+  /// No description provided for @meshMemoryAddTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加一条记忆'**
+  String get meshMemoryAddTitle;
+
+  /// No description provided for @meshMemoryAddHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'例如：汇报 PPT 默认用深色简洁风格，或记下重要路径。'**
+  String get meshMemoryAddHint;
+
+  /// No description provided for @meshMemoryEditTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'修改记忆'**
+  String get meshMemoryEditTitle;
+
+  /// No description provided for @meshMemoryForgetTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'忘掉这条记忆？'**
+  String get meshMemoryForgetTitle;
+
+  /// No description provided for @meshMemoryForgetConfirm.
+  ///
+  /// In zh, this message translates to:
+  /// **'确认后会通过墓碑标记同步到所有在线设备并彻底删除，不再被 Agent 读取。'**
+  String get meshMemoryForgetConfirm;
+
+  /// No description provided for @meshMemoryForgetDeleteBackup.
+  ///
+  /// In zh, this message translates to:
+  /// **'同时删除备份设备上的对应文件副本'**
+  String get meshMemoryForgetDeleteBackup;
+
+  /// No description provided for @meshMemoryForgetAction.
+  ///
+  /// In zh, this message translates to:
+  /// **'忘掉'**
+  String get meshMemoryForgetAction;
+
+  /// No description provided for @meshMemoryBackedUpBadge.
+  ///
+  /// In zh, this message translates to:
+  /// **'已备份至 {device}'**
+  String meshMemoryBackedUpBadge(String device);
+
+  /// No description provided for @meshMemoryNotBackedUpBadge.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅记录记忆（未备份）'**
+  String get meshMemoryNotBackedUpBadge;
+
+  /// No description provided for @meshMemorySourcePrefix.
+  ///
+  /// In zh, this message translates to:
+  /// **'来源：{device}'**
+  String meshMemorySourcePrefix(String device);
+
+  /// No description provided for @meshMemoryKindEpisode.
+  ///
+  /// In zh, this message translates to:
+  /// **'工作事件'**
+  String get meshMemoryKindEpisode;
+
+  /// No description provided for @meshMemoryKindFact.
+  ///
+  /// In zh, this message translates to:
+  /// **'长期偏好'**
+  String get meshMemoryKindFact;
+
   /// No description provided for @modeSheetTitle.
   ///
   /// In zh, this message translates to:

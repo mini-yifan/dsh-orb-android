@@ -7573,6 +7573,93 @@
   "meshAuditKindManage": "变更",
   "meshAuditKindExec": "命令",
   "meshAuditKindRead": "读取",
+  "meshMemorySectionTitle": "跨端超级记忆",
+  "meshMemorySectionFooter": "默认不在服务器保存任何记忆数据；所有跨端同步均通过设备群密钥端到端加密。独立于伙伴小屋本地记忆。",
+  "meshMemoryEnabled": "开启跨端超级记忆",
+  "meshMemoryEnabledHint": "自动记录悬浮球模式（含后台子 Agent）做过的事和关键偏好，同步给同账号的其他在线设备。",
+  "meshMemoryMailbox": "离线加密暂存信箱（默认关闭）",
+  "meshMemoryMailboxHint": "默认关闭（服务器 0 落盘）。如果没有常开电脑，打开后设备离线前会把密文暂存在服务器，其他设备拉取后立即物理删除（绝不存文件）。",
+  "meshMemoryIncognito": "临时无痕模式",
+  "meshMemoryIncognitoHint": "打开后当前对话不会写入超级记忆，也不会同步给其他设备。",
+  "meshMemoryOpenBook": "查看超级记忆本",
+  "meshMemoryBookSummary": "已记录 {episodes} 条工作事件 · {facts} 条长期偏好",
+  "@meshMemoryBookSummary": {
+    "placeholders": {
+      "episodes": {
+        "type": "int"
+      },
+      "facts": {
+        "type": "int"
+      }
+    }
+  },
+  "meshMemorySyncNow": "立即同步记忆",
+  "meshMemorySyncHint": "马上与其他在线设备（以及已开启的密文信箱）对账最新记忆。",
+  "meshMemorySynced": "已完成跨端记忆对账。",
+  "meshBackupSectionTitle": "记忆驱动的文件备份",
+  "meshBackupSectionFooter": "当原电脑离线时，手机可依据记忆里的备份记录精准调度备份设备继续编辑；未备份的文件绝不会瞎翻备份机。",
+  "meshBackupEnabled": "开启任务文件备份",
+  "meshBackupEnabledHint": "悬浮球改完文件或主动指定备份时，高速加密备份到下方指定的备份设备。",
+  "meshBackupTarget": "指定备份设备",
+  "meshBackupTargetNone": "不指定（仅记录记忆，不上传文件）",
+  "meshBackupTargetHint": "当前：{name}（建议选常开电脑或云电脑；离线时老实记为未备份）",
+  "@meshBackupTargetHint": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "meshBackupTargetDialogTitle": "选择备份设备",
+  "meshBackupTargetDialogHint": "备份不要求对方 24 小时在线：备份时在线就立刻高速上传，离线则仅记录记忆并标注未备份。",
+  "meshBackupUsage": "单文件上限 {maxMb} MB · 本机已存 {count} 个备份（{usedMb} MB）",
+  "@meshBackupUsage": {
+    "placeholders": {
+      "maxMb": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      },
+      "usedMb": {
+        "type": "int"
+      }
+    }
+  },
+  "meshMemoryPageTitle": "超级记忆本",
+  "meshMemoryPageSubtitle": "跨端互联共享记忆",
+  "meshMemoryIndependentNotice": "跨端超级记忆独立于伙伴小屋本地记忆。在这里修改或忘掉一条记忆，会同步更新/真删到账号下的所有设备。",
+  "meshMemorySearchHint": "搜索文件名、事件或偏好…",
+  "meshMemoryFilterAll": "全部",
+  "meshMemoryFilterEpisode": "工作事件",
+  "meshMemoryFilterFact": "长期偏好",
+  "meshMemoryEmpty": "暂无符合条件的超级记忆。",
+  "meshMemoryAddTitle": "添加一条记忆",
+  "meshMemoryAddHint": "例如：汇报 PPT 默认用深色简洁风格，或记下重要路径。",
+  "meshMemoryEditTitle": "修改记忆",
+  "meshMemoryForgetTitle": "忘掉这条记忆？",
+  "meshMemoryForgetConfirm": "确认后会通过墓碑标记同步到所有在线设备并彻底删除，不再被 Agent 读取。",
+  "meshMemoryForgetDeleteBackup": "同时删除备份设备上的对应文件副本",
+  "meshMemoryForgetAction": "忘掉",
+  "meshMemoryBackedUpBadge": "已备份至 {device}",
+  "@meshMemoryBackedUpBadge": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "meshMemoryNotBackedUpBadge": "仅记录记忆（未备份）",
+  "meshMemorySourcePrefix": "来源：{device}",
+  "@meshMemorySourcePrefix": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "meshMemoryKindEpisode": "工作事件",
+  "meshMemoryKindFact": "长期偏好",
   "modeSheetTitle": "模式",
   "modeKeyTooltip": "切换模式",
   "modeWork": "工作",

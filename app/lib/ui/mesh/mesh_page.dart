@@ -14,6 +14,7 @@ import '../settings/settings_widgets.dart';
 import '../shell/page_frame.dart';
 import '../theme/app_icons.dart';
 import 'mesh_audit_page.dart';
+import 'mesh_memory_page.dart';
 import 'mesh_session_page.dart';
 import 'mesh_ui.dart';
 
@@ -54,8 +55,11 @@ class _MeshPageState extends ConsumerState<MeshPage> {
   String? _creatingWorkspaceKey;
   MeshStatus? _status;
   MeshTree? _tree;
+  MeshMemoryStatus? _memoryStatus;
+  MeshBackupStatus? _backupStatus;
   bool _loading = true;
   bool _pairingBusy = false;
+  bool _memoryBusy = false;
   String? _error;
   Timer? _poll;
   Timer? _linkPoll;
@@ -120,6 +124,8 @@ class _MeshPageState extends ConsumerState<MeshPage> {
           _loading = false;
           _status = null;
           _tree = null;
+          _memoryStatus = null;
+          _backupStatus = null;
           _error = null;
         });
       }
@@ -134,10 +140,18 @@ class _MeshPageState extends ConsumerState<MeshPage> {
     try {
       final status = await api.status();
       final tree = status.paired ? await api.tree() : const MeshTree(nodes: [], cursor: 0);
+      final memoryStatus = status.paired
+          ? await api.memoryStatus().then<MeshMemoryStatus?>((v) => v).catchError((_) => null)
+          : null;
+      final backupStatus = status.paired
+          ? await api.backupStatus().then<MeshBackupStatus?>((v) => v).catchError((_) => null)
+          : null;
       if (!mounted || token != _load) return;
       setState(() {
         _status = status;
         _tree = tree;
+        _memoryStatus = memoryStatus;
+        _backupStatus = backupStatus;
         _loading = false;
         // A quiet poll must not wipe the message from the last action: the
         // user would see their failed tap as "nothing happened".
@@ -343,6 +357,8 @@ class _MeshPageState extends ConsumerState<MeshPage> {
           _header(l10n, status!),
           _renameSection(l10n),
           _treeSection(l10n, _tree),
+          if (_memoryStatus != null) _memorySection(l10n, _memoryStatus!),
+          if (_backupStatus != null) _backupSection(l10n, _backupStatus!),
           _auditSection(l10n),
           _leaveSection(l10n),
         ],
@@ -771,6 +787,211 @@ class _MeshPageState extends ConsumerState<MeshPage> {
       SettingsTile(icon: AppIcons.edit, title: l10n.meshRename, onTap: () => unawaited(_rename())),
     ],
   );
+
+  Future<void> _updateMemoryPrefs(Map<String, Object?> patch) async {
+    if (_memoryBusy) return;
+    final api = ref.read(meshApiProvider);
+    if (api == null) return;
+    setState(() {
+      _memoryBusy = true;
+      _error = null;
+    });
+    try {
+      await api.updateMemoryPrefs(patch);
+      await _refresh(quiet: true);
+    } catch (error) {
+      if (mounted) setState(() => _error = _errorText(error));
+    } finally {
+      if (mounted) setState(() => _memoryBusy = false);
+    }
+  }
+
+  Future<void> _setIncognito(bool enabled) async {
+    if (_memoryBusy) return;
+    final api = ref.read(meshApiProvider);
+    if (api == null) return;
+    setState(() {
+      _memoryBusy = true;
+      _error = null;
+    });
+    try {
+      await api.setMemoryIncognito(enabled);
+      await _refresh(quiet: true);
+    } catch (error) {
+      if (mounted) setState(() => _error = _errorText(error));
+    } finally {
+      if (mounted) setState(() => _memoryBusy = false);
+    }
+  }
+
+  Future<void> _syncMemoryNow() async {
+    if (_memoryBusy) return;
+    final api = ref.read(meshApiProvider);
+    if (api == null) return;
+    setState(() {
+      _memoryBusy = true;
+      _error = null;
+    });
+    try {
+      await api.syncMemory();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(context.l10n.meshMemorySynced)));
+      await _refresh(quiet: true);
+    } catch (error) {
+      if (mounted) setState(() => _error = _errorText(error));
+    } finally {
+      if (mounted) setState(() => _memoryBusy = false);
+    }
+  }
+
+  Future<void> _updateBackupPrefs(Map<String, Object?> patch) async {
+    if (_memoryBusy) return;
+    final api = ref.read(meshApiProvider);
+    if (api == null) return;
+    setState(() {
+      _memoryBusy = true;
+      _error = null;
+    });
+    try {
+      await api.updateBackupPrefs(patch);
+      await _refresh(quiet: true);
+    } catch (error) {
+      if (mounted) setState(() => _error = _errorText(error));
+    } finally {
+      if (mounted) setState(() => _memoryBusy = false);
+    }
+  }
+
+  Future<void> _pickBackupTarget(L10n l10n, MeshBackupStatus backup) async {
+    final peers = _tree?.peers ?? const <MeshNode>[];
+    final current = backup.prefs.targetNodeId ?? '';
+    final picked = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(l10n.meshBackupTargetDialogTitle),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+            child: Text(
+              l10n.meshBackupTargetDialogHint,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.of(context).pop(''),
+            child: Row(
+              children: [
+                Icon(current.isEmpty ? AppIcons.radioOn : AppIcons.radioOff, size: 18),
+                const SizedBox(width: 10),
+                Expanded(child: Text(l10n.meshBackupTargetNone)),
+              ],
+            ),
+          ),
+          for (final peer in peers)
+            SimpleDialogOption(
+              onPressed: () => Navigator.of(context).pop(peer.nodeId),
+              child: Row(
+                children: [
+                  Icon(current == peer.nodeId ? AppIcons.radioOn : AppIcons.radioOff, size: 18),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text('${peer.name} (${peer.online ? l10n.meshOnline : l10n.meshOffline})'),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+    if (picked == null || picked == current || !mounted) return;
+    await _updateBackupPrefs({'targetNodeId': picked});
+  }
+
+  Widget _memorySection(L10n l10n, MeshMemoryStatus memory) {
+    final prefs = memory.prefs;
+    return SettingsSection(
+      title: l10n.meshMemorySectionTitle,
+      footer: Text(l10n.meshMemorySectionFooter),
+      children: [
+        SettingsSwitchTile(
+          icon: AppIcons.verified,
+          title: l10n.meshMemoryEnabled,
+          subtitle: l10n.meshMemoryEnabledHint,
+          value: prefs.enabled,
+          onChanged: _memoryBusy ? null : (v) => unawaited(_updateMemoryPrefs({'enabled': v})),
+        ),
+        SettingsSwitchTile(
+          icon: AppIcons.cloud,
+          title: l10n.meshMemoryMailbox,
+          subtitle: l10n.meshMemoryMailboxHint,
+          value: prefs.offlineMailboxEnabled,
+          onChanged: _memoryBusy ? null : (v) => unawaited(_updateMemoryPrefs({'offlineMailboxEnabled': v})),
+        ),
+        SettingsSwitchTile(
+          icon: AppIcons.hideSecret,
+          title: l10n.meshMemoryIncognito,
+          subtitle: l10n.meshMemoryIncognitoHint,
+          value: prefs.incognito,
+          onChanged: _memoryBusy ? null : (v) => unawaited(_setIncognito(v)),
+        ),
+        SettingsTile(
+          icon: AppIcons.document,
+          title: l10n.meshMemoryOpenBook,
+          subtitle: l10n.meshMemoryBookSummary(memory.episodeCount, memory.factCount),
+          trailing: const Icon(AppIcons.disclosure, size: 16),
+          onTap: () async {
+            await Navigator.of(context).push(MeshMemoryPage.route());
+            if (mounted) unawaited(_refresh(quiet: true));
+          },
+        ),
+        SettingsTile(
+          icon: AppIcons.autoSwitch,
+          title: l10n.meshMemorySyncNow,
+          subtitle: l10n.meshMemorySyncHint,
+          chevron: false,
+          onTap: _memoryBusy ? null : () => unawaited(_syncMemoryNow()),
+        ),
+      ],
+    );
+  }
+
+  Widget _backupSection(L10n l10n, MeshBackupStatus backup) {
+    final targetId = backup.prefs.targetNodeId ?? '';
+    final targetLabel = targetId.isEmpty
+        ? l10n.meshBackupTargetNone
+        : (backup.targetNodeName?.isNotEmpty == true ? backup.targetNodeName! : targetId);
+    final maxMb = (backup.prefs.maxFileBytes / (1024 * 1024)).round().clamp(1, 10000);
+    final usedMb = (backup.localUsedBytes / (1024 * 1024)).round();
+    return SettingsSection(
+      title: l10n.meshBackupSectionTitle,
+      footer: Text(l10n.meshBackupSectionFooter),
+      children: [
+        SettingsSwitchTile(
+          icon: AppIcons.folder,
+          title: l10n.meshBackupEnabled,
+          subtitle: l10n.meshBackupEnabledHint,
+          value: backup.prefs.enabled,
+          onChanged: _memoryBusy ? null : (v) => unawaited(_updateBackupPrefs({'enabled': v})),
+        ),
+        SettingsTile(
+          icon: AppIcons.remoteHost,
+          title: l10n.meshBackupTarget,
+          subtitle: l10n.meshBackupTargetHint(targetLabel),
+          trailing: const Icon(AppIcons.disclosure, size: 16),
+          onTap: _memoryBusy ? null : () => unawaited(_pickBackupTarget(l10n, backup)),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+          child: Text(
+            l10n.meshBackupUsage(maxMb, backup.localFileCount, usedMb),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ),
+      ],
+    );
+  }
 
   Widget _auditSection(L10n l10n) => SettingsSection(
     children: [
