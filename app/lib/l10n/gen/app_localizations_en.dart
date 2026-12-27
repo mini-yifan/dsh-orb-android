@@ -3137,6 +3137,22 @@ class L10nEn extends L10n {
   String get botsPetOverlayFramingHint => 'Changing the framing reloads the character';
 
   @override
+  String get botsPetEdgeTuck => 'Tuck at the edge';
+
+  @override
+  String get botsPetEdgeTuckIdle => 'After 30 s idle';
+
+  @override
+  String get botsPetEdgeTuckEdge => 'Tuck on drop';
+
+  @override
+  String get botsPetEdgeTuckNever => 'Never automatic';
+
+  @override
+  String get botsPetEdgeTuckHint =>
+      'After 30 s idle she tucks halfway by herself. Tuck on drop tucks her right away when you drag her to a screen edge and let go. Never automatic still lets you fling her to the edge or pick “Tuck” from the long-press wheel';
+
+  @override
   String get botsPetSwitchDisabled => 'Switch disabled';
 
   @override
@@ -20890,6 +20906,9 @@ class L10nEn extends L10n {
 
   @override
   String get searchKwPetOverlayFraming => 'framing,full body,half body';
+
+  @override
+  String get searchKwPetOverlayTuck => 'tuck,edge,auto tuck,collapse,edge tuck';
 
   @override
   String get searchKwWorkshop => 'workshop,download pets,download companions,share pets,submit';

@@ -12,7 +12,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../companion/companion_float.dart';
 import '../../companion/companion_state.dart';
 import '../../l10n/l10n.dart';
-import '../../l10n/pet_tuck_l10n.dart';
 import '../../orb_features.dart';
 import '../../pets/overlay_channel.dart';
 import '../../pets/pet_prefs.dart';

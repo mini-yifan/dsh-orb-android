@@ -97,6 +97,7 @@ internal object PetOverlay {
     private const val TAP_HINTS = 3
     private const val K_SIDE = "dockSide"
     private const val K_Y = "dockY"
+    private const val K_TUCK = "companionTuck"
     private const val EDGE_DP = 8f
     /** Her float leans on the side this close: its window is already just what she draws. */
     private const val HUG_DP = 2f
@@ -237,6 +238,7 @@ internal object PetOverlay {
             if (prefs.getString(K_SIDE, null) == "left") Side.LEFT else Side.RIGHT,
             prefs.getFloat(K_Y, Dock.DEFAULT.yFraction),
         )
+        tucking.setMode(TuckMode.fromName(prefs.getString(K_TUCK, null)), now())
         if (MainActivity.inForeground) started = 1
         (app as? Application)?.registerActivityLifecycleCallbacks(lifecycle)
         val filter = IntentFilter().apply {
@@ -338,6 +340,16 @@ internal object PetOverlay {
         removeWindows()
         evaluate()
         return true
+    }
+
+    /** 「贴边收起」 from the app's pet settings: idle (30 s), edge (tuck on release at the edge), never. */
+    fun setCompanionTuck(mode: String?) {
+        if (!initialized) return
+        val next = TuckMode.fromName(mode)
+        if (next == tucking.mode) return
+        tucking.setMode(next, now())
+        prefs.edit().putString(K_TUCK, next.name.lowercase()).apply()
+        evaluate()
     }
 
     /** Temporary role selection; the person's pixel/visibility preferences stay intact. */
@@ -1374,8 +1386,11 @@ internal object PetOverlay {
             val drop = dropAt ?: restPos(v, p)
             dock = if (v.companionGeometry == null) EdgeSnap.dockFor(drop, v.pixelWidth, v.reach, area, edge(v.context), velocityX)
                 else EdgeSnap.dockFor(drop.x, drop.y, v.frame.width, v.frame.height, area, edge(v.context), velocityX)
-            // Flung at a side, she tucks into it (hers in 「一直在」); a tap brings her back.
-            if (v.companionGeometry != null && companionResident && abs(velocityX) >= EdgeSnap.FLING_PX_PER_S) {
+            // Flung at a side, or released there in 「贴边即收」, she tucks into it (hers in 「一直在」);
+            // a tap brings her back.
+            if (v.companionGeometry != null &&
+                (tucking.releaseTucks(companionResident) ||
+                    (companionResident && abs(velocityX) >= EdgeSnap.FLING_PX_PER_S))) {
                 putAway()
                 tucking.tucked = true
             }

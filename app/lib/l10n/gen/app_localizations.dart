@@ -5474,6 +5474,36 @@ abstract class L10n {
   /// **'换取景会重新加载她'**
   String get botsPetOverlayFramingHint;
 
+  /// No description provided for @botsPetEdgeTuck.
+  ///
+  /// In zh, this message translates to:
+  /// **'贴边收起'**
+  String get botsPetEdgeTuck;
+
+  /// No description provided for @botsPetEdgeTuckIdle.
+  ///
+  /// In zh, this message translates to:
+  /// **'静置 30 秒'**
+  String get botsPetEdgeTuckIdle;
+
+  /// No description provided for @botsPetEdgeTuckEdge.
+  ///
+  /// In zh, this message translates to:
+  /// **'贴边即收'**
+  String get botsPetEdgeTuckEdge;
+
+  /// No description provided for @botsPetEdgeTuckNever.
+  ///
+  /// In zh, this message translates to:
+  /// **'不自动'**
+  String get botsPetEdgeTuckNever;
+
+  /// No description provided for @botsPetEdgeTuckHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'静置 30 秒会自己收起半边；贴边即收在拖到屏幕边缘松手时立刻收起；不自动时仍可甩到边上，或长按选「收到边上」'**
+  String get botsPetEdgeTuckHint;
+
   /// No description provided for @botsPetSwitchDisabled.
   ///
   /// In zh, this message translates to:
@@ -36455,6 +36485,12 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'取景,全身,半身'**
   String get searchKwPetOverlayFraming;
+
+  /// No description provided for @searchKwPetOverlayTuck.
+  ///
+  /// In zh, this message translates to:
+  /// **'贴边,收起,自动收起,贴边即收,不自动,收到边上'**
+  String get searchKwPetOverlayTuck;
 
   /// No description provided for @searchKwWorkshop.
   ///
