@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Finish the pet-edge-tuck branch on GitHub: apply the staged patches, align
+"""Resume finishing the pet-edge-tuck branch on GitHub. The source patch was
+already applied by the first run; apply the fixed PetOverlay.kt patch, align
 the guide version, regenerate merged ARB + l10n code and the bundled guide
 with the project tools, drop the temporary bridge extension and scaffolding,
 then commit and push."""
@@ -27,7 +28,8 @@ def bump_guide_version():
 
 
 def main():
-    run('git', 'apply', 'tooling/pet_tuck_source.patch')
+    # The source patch was committed by the previous (partially failed) run.
+    assert "overlayTuck" in (APP / 'lib/pets/pet_prefs.dart').read_text(encoding='utf-8')
     run('git', 'apply', 'tooling/pet_tuck_overlay.patch')
     bump_guide_version()
 
