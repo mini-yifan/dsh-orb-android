@@ -182,6 +182,35 @@ class CompanionFloatPolicyTest {
         assertFalse(at(70_000, blocked = true)) // A drag, the bar or the menu.
     }
 
+    @Test fun tuckModesChooseBetweenIdleEdgeReleaseAndNeverAutomatic() {
+        val tuck = CompanionTuck(30_000)
+        fun idleAt(now: Long) = tuck.wanted(true, bubble = false, held = false, blocked = false,
+            dimmed = true, lastCallAt = 0, now = now)
+        // Default: idle for 30 s, the original behaviour.
+        assertTrue(idleAt(30_000))
+        // 贴边即收: no idle tuck; a release at the edge tucks her at once while resident.
+        tuck.setMode(TuckMode.EDGE, 100_000)
+        assertTrue(tuck.releaseTucks(resident = true))
+        assertFalse(tuck.releaseTucks(resident = false))
+        assertFalse(idleAt(200_000))
+        // 不自动: neither idle nor a release at the edge; a fling or 「收到边上」 still puts her away.
+        tuck.setMode(TuckMode.NEVER, 300_000)
+        assertFalse(tuck.releaseTucks(resident = true))
+        assertFalse(idleAt(400_000))
+        tuck.putAway(null)
+        assertTrue(tuck.wanted(true, bubble = false, held = false, blocked = false,
+            dimmed = false, lastCallAt = 0, now = 400_000))
+        // Back to the idle mode: the 30 s wait starts over from the switch, not from the old touch.
+        tuck.letGo()
+        tuck.setMode(TuckMode.IDLE, 500_000)
+        assertFalse(idleAt(529_999))
+        assertTrue(idleAt(530_000))
+        assertEquals(TuckMode.IDLE, TuckMode.fromName(null))
+        assertEquals(TuckMode.IDLE, TuckMode.fromName("future"))
+        assertEquals(TuckMode.EDGE, TuckMode.fromName("edge"))
+        assertEquals(TuckMode.NEVER, TuckMode.fromName("never"))
+    }
+
     @Test fun putAwayByHandTakesHerReplyAlongButNotTheNextOne() {
         val tuck = CompanionTuck(30_000)
         fun want(bubble: Boolean = false) = tuck.wanted(true, bubble, held = false, blocked = false,

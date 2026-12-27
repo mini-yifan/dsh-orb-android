@@ -32,6 +32,7 @@ void main() {
     expect(ids, isNot(contains(Spots.feelLaunchSound.id)));
     expect(ids, isNot(contains(Spots.petOverlayShows.id)));
     expect(ids, isNot(contains(Spots.petOverlayFraming.id)));
+    expect(ids, isNot(contains(Spots.petOverlayTuck.id)));
     expect(SettingsIndex.spot(SettingsPageId.voiceReading.name), isNull);
   });
 }

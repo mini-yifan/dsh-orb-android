@@ -8,6 +8,7 @@
 // row can import it.
 
 import '../../../l10n/l10n.dart';
+import '../../../l10n/pet_tuck_l10n.dart';
 import '../../../orb_features.dart';
 
 /// A piece of UI text, resolved in a given language.
@@ -940,6 +941,13 @@ abstract final class Spots {
     keywords: (l) => l.searchKwPetOverlayFraming,
     androidOnly: true,
   );
+  static final petOverlayTuck = SettingSpot(
+    'pet-overlay-tuck',
+    page: SettingsPageId.pets,
+    title: (l) => l.botsPetEdgeTuck,
+    keywords: (l) => l.searchKwPetOverlayTuck,
+    androidOnly: true,
+  );
   static final petMake = SettingSpot(
     'pet-make',
     page: SettingsPageId.pets,
@@ -1318,6 +1326,7 @@ final _rows = <SettingSpot>[
   if (OrbFeatures.companionFullAndFloat) ...[
     Spots.petOverlayShows,
     Spots.petOverlayFraming,
+    Spots.petOverlayTuck,
   ],
   if (OrbFeatures.aiPetMaker) Spots.petMake,
   if (OrbFeatures.workshop) Spots.workshop,

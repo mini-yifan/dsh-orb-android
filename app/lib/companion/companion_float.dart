@@ -320,6 +320,7 @@ class CompanionFloatController extends Notifier<CompanionFloatState> {
         final prefs = ref.read(petPrefsProvider);
         final overlay = ref.read(petOverlayProvider);
         final resident = ref.read(companionResidencyProvider).enabled;
+        unawaited(channel.setCompanionTuck(prefs.overlayTuck.name));
         unawaited(
           session.select(
             CompanionFloatOptions(

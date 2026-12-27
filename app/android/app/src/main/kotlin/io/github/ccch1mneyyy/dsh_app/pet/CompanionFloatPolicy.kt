@@ -67,17 +67,49 @@ internal class CompanionFloatFreeze {
     }
 }
 
+/** 「贴边收起」: when her float tucks half past the edge. */
+internal enum class TuckMode {
+    /** Idle for 30 s: the original behaviour. */
+    IDLE,
+    /** Released at a screen edge after a drag: tuck at once. */
+    EDGE,
+    /** Never on its own (a fling and 「收到边上」 still work). */
+    NEVER;
+
+    companion object {
+        /** The Dart preference's name; anything unknown reads as the default, [IDLE]. */
+        fun fromName(value: String?): TuckMode = when (value) {
+            "edge" -> EDGE
+            "never" -> NEVER
+            else -> IDLE
+        }
+    }
+}
+
 /**
  * When her float in 「一直在」 sits half past the edge: idle long enough (no touch, no bubble), or put
- * away by hand (a fling, 「收到边上」). Put away by hand, the bubble up then goes with her and the
- * rest of that reply stays tucked; a new reply brings her out. Pure, for the JVM tests.
+ * away by hand (a fling, 「收到边上」, a release at the edge in [TuckMode.EDGE]). Put away by hand or
+ * at the edge, the bubble up then goes with her and the rest of that reply stays tucked; a new
+ * reply brings her out. Pure, for the JVM tests.
  */
 internal class CompanionTuck(private val idleMs: Long) {
     /** Half past the edge now, or sliding there. */
     var tucked = false
+    var mode: TuckMode = TuckMode.IDLE
+        private set
     private var byHand = false
     private var heldAt = 0L
     private var putAwayBubble: String? = null
+
+    /** 「贴边收起」 changed: the idle wait starts over from [now]. */
+    fun setMode(next: TuckMode, now: Long) {
+        if (mode == next) return
+        mode = next
+        heldAt = now
+    }
+
+    /** Her float was released after a drag: [TuckMode.EDGE] tucks her at once while resident. */
+    fun releaseTucks(resident: Boolean): Boolean = resident && mode == TuckMode.EDGE
 
     /**
      * Whether she should be tucked at [now]. [bubble]: one is up; [held]: something keeps her out
@@ -87,7 +119,7 @@ internal class CompanionTuck(private val idleMs: Long) {
     fun wanted(resident: Boolean, bubble: Boolean, held: Boolean, blocked: Boolean, dimmed: Boolean, lastCallAt: Long, now: Long): Boolean {
         // Counted from her last bubble too, not just the last touch: a reply gets read before she goes.
         if (held || bubble) heldAt = now
-        val idle = dimmed && now - maxOf(lastCallAt, heldAt) >= idleMs
+        val idle = mode == TuckMode.IDLE && dimmed && now - maxOf(lastCallAt, heldAt) >= idleMs
         val want = resident && !bubble && !blocked && (byHand || idle)
         if (!want) byHand = false
         return want

@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../companion/companion_float.dart';
 import '../../companion/companion_state.dart';
 import '../../l10n/l10n.dart';
+import '../../l10n/pet_tuck_l10n.dart';
 import '../../orb_features.dart';
 import '../../pets/overlay_channel.dart';
 import '../../pets/pet_prefs.dart';
@@ -81,6 +82,7 @@ class _PetOverlaySettingsSectionState extends ConsumerState<PetOverlaySettingsSe
         ),
         if (OrbFeatures.companionFullAndFloat && on) const _OverlayRendererTile(),
         if (OrbFeatures.companionFullAndFloat && on) const _OverlayFramingTile(),
+        if (OrbFeatures.companionFullAndFloat && on) const _OverlayTuckTile(),
         if (restricted)
           SettingsTile(
             title: l10n.botsPetSwitchDisabled,
@@ -212,6 +214,36 @@ class _OverlayFramingTile extends ConsumerWidget {
         selected: PetOverlayFraming.of(prefs),
         onChanged: (framing) =>
             unawaited(ref.read(petPrefsProvider.notifier).setOverlayFraming(zoom: framing.zoom, y: framing.y)),
+      ),
+    );
+  }
+}
+
+/// 「贴边收起」, while she is the one in the window: after 30 s idle (the
+/// original behaviour), at once when released at a screen edge, or never on
+/// its own. The pixel pet has nothing to tuck, so it is not offered for it.
+class _OverlayTuckTile extends ConsumerWidget {
+  const _OverlayTuckTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final prefs = ref.watch(petPrefsProvider);
+    return ExpandReveal(
+      open: prefs.overlayRenderer == PetOverlayRenderer.companion,
+      child: SettingsSegmentTile<PetOverlayTuck>(
+        spot: Spots.petOverlayTuck,
+        subtitle: l10n.botsPetEdgeTuckHint,
+        segments: [
+          PillSegment(PetOverlayTuck.idle, l10n.botsPetEdgeTuckIdle),
+          PillSegment(PetOverlayTuck.edge, l10n.botsPetEdgeTuckEdge),
+          PillSegment(PetOverlayTuck.never, l10n.botsPetEdgeTuckNever),
+        ],
+        selected: prefs.overlayTuck,
+        onChanged: (value) {
+          unawaited(ref.read(petPrefsProvider.notifier).setOverlayTuck(value));
+          unawaited(ref.read(petOverlayChannelProvider).setCompanionTuck(value.name));
+        },
       ),
     );
   }

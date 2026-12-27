@@ -264,6 +264,48 @@ void main() {
     expect((_prefs(tester).floatZoom, _prefs(tester).floatY), (0.9, 0.0));
   });
 
+  testWidgets('贴边收起: only with her in the window; 静置 30 秒 by default, edge and never kept and sent', (tester) async {
+    final native = FakeOverlayNative(permission: 'granted', enabled: true)..install();
+    await _pump(tester, companionProblem: null, height: 900);
+    final tuck = find.byType(SettingsSegmentTile<PetOverlayTuck>);
+    expect(tuck, findsNothing);
+    expect(find.text('贴边收起'), findsNothing);
+
+    await tester.tap(find.text('小屋里的她'));
+    await settlePhone(tester);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('贴边收起'));
+    expect(find.text('贴边收起'), findsOneWidget);
+    expect(tuck, findsOneWidget);
+    expect(tester.widget<SettingsSegmentTile<PetOverlayTuck>>(tuck).selected, PetOverlayTuck.idle);
+    expect(find.text('静置 30 秒'), findsOneWidget);
+    expect(find.text('贴边即收'), findsOneWidget);
+    expect(find.text('不自动'), findsOneWidget);
+    expect(_prefs(tester).overlayTuck, PetOverlayTuck.idle);
+
+    await tester.tap(find.text('贴边即收'));
+    await settlePhone(tester);
+    expect(_prefs(tester).overlayTuck, PetOverlayTuck.edge);
+    expect(tester.widget<SettingsSegmentTile<PetOverlayTuck>>(tuck).selected, PetOverlayTuck.edge);
+    expect(native.companionTuck, 'edge');
+
+    await tester.tap(find.text('不自动'));
+    await settlePhone(tester);
+    expect(_prefs(tester).overlayTuck, PetOverlayTuck.never);
+    expect(native.companionTuck, 'never');
+
+    await tester.tap(find.text('静置 30 秒'));
+    await settlePhone(tester);
+    expect(_prefs(tester).overlayTuck, PetOverlayTuck.idle);
+    expect(native.companionTuck, 'idle');
+
+    await tester.ensureVisible(find.text('像素宠物'));
+    await tester.tap(find.text('像素宠物'));
+    await settlePhone(tester);
+    await tester.pumpAndSettle();
+    expect(find.text('贴边收起'), findsNothing);
+  });
+
   testWidgets('refused: back off, 「未授权」, then the restricted-settings guide', (tester) async {
     final native = FakeOverlayNative(sdk: 34)..install();
     // Tall enough for the whole guide page.

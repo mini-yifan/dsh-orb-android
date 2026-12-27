@@ -350,6 +350,18 @@ class PetOverlayChannel {
 
   Future<PetOverlayStatus> setAlwaysShow(bool on) => _call('setAlwaysShow', {'on': on});
 
+  /// 「贴边收起」 for the companion float: `idle` (30 s), `edge` (tuck on release
+  /// at the edge) or `never`.
+  Future<void> setCompanionTuck(String mode) async {
+    try {
+      await channel.invokeMethod<void>('setCompanionTuck', {'mode': mode});
+    } on MissingPluginException {
+      // Tests, desktop, an older native side.
+    } on PlatformException {
+      // Kept for this run only; the setting still applies once native is back.
+    }
+  }
+
   /// Ends 「今天不再显示」.
   Future<PetOverlayStatus> unsnooze() => _call('unsnooze');
 

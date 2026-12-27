@@ -148,6 +148,10 @@ class PetOverlayPlugin : FlutterPlugin, ActivityAware {
             }
             "setEnabled" -> result.success(PetOverlay.setEnabled(call.argument<Boolean>("enabled") == true))
             "setAlwaysShow" -> result.success(PetOverlay.setAlwaysShow(call.argument<Boolean>("on") == true))
+            "setCompanionTuck" -> {
+                PetOverlay.setCompanionTuck(call.argument<String>("mode"))
+                result.success(null)
+            }
             "unsnooze" -> result.success(PetOverlay.unsnooze())
             "status" -> result.success(PetOverlay.status())
             "permissionStatus" -> result.success(PetOverlay.permissionStatus())

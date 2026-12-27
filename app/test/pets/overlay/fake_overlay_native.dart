@@ -32,6 +32,9 @@ class FakeOverlayNative {
   /// The companion gave up and the pixel pet is filling in.
   bool companionFallback;
 
+  /// The last 「贴边收起」 sent to the native side.
+  String? companionTuck;
+
   final calls = <MethodCall>[];
 
   List<String> get methods => [for (final c in calls) c.method];
@@ -69,6 +72,9 @@ class FakeOverlayNative {
       case 'setAlwaysShow':
         alwaysShow = args['on'] == true;
         return status;
+      case 'setCompanionTuck':
+        companionTuck = args['mode'] as String?;
+        return null;
       case 'unsnooze':
         snoozed = false;
         return status;

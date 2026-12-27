@@ -26,6 +26,20 @@ enum PetOverlayRenderer {
   static PetOverlayRenderer fromName(String? value) => values.asNameMap()[value] ?? pixel;
 }
 
+/// 「贴边收起」 for the companion in the overlay.
+enum PetOverlayTuck {
+  /// Idle for 30 s: the original behaviour.
+  idle,
+
+  /// Released at a screen edge after a drag: tuck at once.
+  edge,
+
+  /// Never tuck on its own; fling and 「收到边上」 still work.
+  never;
+
+  static PetOverlayTuck fromName(String? value) => values.asNameMap()[value] ?? idle;
+}
+
 /// 「取景」 for the companion in the overlay, as the stage reads `floatZoom`
 /// and `floatY` (app/assets/companion/stage.js): her model stands 2 tall
 /// around 0, the camera looks at `y` and magnifies by `zoom`.
@@ -58,6 +72,7 @@ class PetPrefs {
     this.position = defaultPosition,
     this.hiddenUntil,
     this.overlayRenderer = PetOverlayRenderer.pixel,
+    this.overlayTuck = PetOverlayTuck.idle,
     this.floatZoom = 0.9,
     this.floatY = 0,
     this.loaded = false,
@@ -88,6 +103,7 @@ class PetPrefs {
   /// 「藏起来 1 小时」 until then.
   final DateTime? hiddenUntil;
   final PetOverlayRenderer overlayRenderer;
+  final PetOverlayTuck overlayTuck;
   final double floatZoom;
   final double floatY;
   final bool loaded;
@@ -106,6 +122,7 @@ class PetPrefs {
     DateTime? hiddenUntil,
     bool clearHidden = false,
     PetOverlayRenderer? overlayRenderer,
+    PetOverlayTuck? overlayTuck,
     double? floatZoom,
     double? floatY,
     bool? loaded,
@@ -118,6 +135,7 @@ class PetPrefs {
     position: position ?? this.position,
     hiddenUntil: clearHidden ? null : (hiddenUntil ?? this.hiddenUntil),
     overlayRenderer: overlayRenderer ?? this.overlayRenderer,
+    overlayTuck: overlayTuck ?? this.overlayTuck,
     floatZoom: floatZoom ?? this.floatZoom,
     floatY: floatY ?? this.floatY,
     loaded: loaded ?? this.loaded,
@@ -134,13 +152,14 @@ class PetPrefs {
       other.position == position &&
       other.hiddenUntil == hiddenUntil &&
       other.overlayRenderer == overlayRenderer &&
+      other.overlayTuck == overlayTuck &&
       other.floatZoom == floatZoom &&
       other.floatY == floatY &&
       other.loaded == loaded;
 
   @override
   int get hashCode => Object.hash(packId, packExplicit, size, customHeight, quiet, position, hiddenUntil,
-      overlayRenderer, floatZoom, floatY, loaded);
+      overlayRenderer, overlayTuck, floatZoom, floatY, loaded);
 }
 
 class PetPrefsController extends Notifier<PetPrefs> {
@@ -152,6 +171,7 @@ class PetPrefsController extends Notifier<PetPrefs> {
     position: 'pet.position',
     hidden: 'pet.hidden_until',
     renderer: 'pet.overlay_renderer',
+    tuck: 'pet.overlay_tuck',
     framing: 'pet.overlay_framing',
   );
 
@@ -207,6 +227,7 @@ class PetPrefsController extends Notifier<PetPrefs> {
         position: (_readDouble(prefs, keys.position) ?? PetPrefs.defaultPosition).clamp(0.0, 1.0),
         hiddenUntil: hidden == null ? null : DateTime.fromMillisecondsSinceEpoch(hidden),
         overlayRenderer: PetOverlayRenderer.fromName(prefs.getString(keys.renderer)),
+        overlayTuck: PetOverlayTuck.fromName(prefs.getString(keys.tuck)),
         floatZoom: zoom,
         floatY: y,
         loaded: true,
@@ -263,6 +284,10 @@ class PetPrefsController extends Notifier<PetPrefs> {
   Future<void> setQuiet(bool v) => _save((s) => s.copyWith(quiet: v), (p) => p.setBool(keys.quiet, v));
   Future<void> setOverlayRenderer(PetOverlayRenderer value) =>
       _save((s) => s.copyWith(overlayRenderer: value), (p) => p.setString(keys.renderer, value.name));
+
+  /// 「贴边收起」: when the companion tucks half past the edge.
+  Future<void> setOverlayTuck(PetOverlayTuck value) =>
+      _save((s) => s.copyWith(overlayTuck: value), (p) => p.setString(keys.tuck, value.name));
 
   /// Model-relative framing, kept together in one preference. The default is
   /// full-body; it does not inherit the room's camera or gestures.
