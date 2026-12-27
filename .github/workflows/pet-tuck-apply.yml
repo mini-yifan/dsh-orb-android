@@ -1,0 +1,36 @@
+name: pet-tuck-apply
+
+on:
+  push:
+    branches: [feat/pet-edge-tuck]
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    if: contains(github.event.head_commit.message, '[pet-tuck-apply]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/pet-edge-tuck
+          fetch-depth: 0
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.7
+          channel: stable
+      - name: Apply patch and regenerate l10n
+        run: |
+          set -o pipefail
+          python3 tooling/pet_tuck_finish.py 2>&1 | tee /tmp/pet-tuck.log
+      - name: Record failure
+        if: failure()
+        run: |
+          tail -n 80 /tmp/pet-tuck.log > tooling/PET_TUCK_FAILED.txt || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "chore: record pet-tuck apply failure" || true
+          git push origin HEAD:feat/pet-edge-tuck || true
