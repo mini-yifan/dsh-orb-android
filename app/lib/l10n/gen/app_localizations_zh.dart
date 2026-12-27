@@ -12944,7 +12944,7 @@ class L10nZh extends L10n {
   String get meshMemoryEnabled => '开启跨端超级记忆';
 
   @override
-  String get meshMemoryEnabledHint => '自动记录悬浮球模式（含后台子 Agent）做过的事和关键偏好，同步给同账号的其他在线设备。';
+  String get meshMemoryEnabledHint => '聚焦记录悬浮球模式（含后台子 Agent）的工作事件并过滤琐碎闲聊，同时仅在本人明确说出时保存长期画像与习惯。';
 
   @override
   String get meshMemoryMailbox => '离线加密暂存信箱（默认关闭）';
@@ -13028,10 +13028,37 @@ class L10nZh extends L10n {
   String get meshMemoryFilterEpisode => '工作事件';
 
   @override
-  String get meshMemoryFilterFact => '长期偏好';
+  String get meshMemoryFilterFact => '画像与偏好';
 
   @override
   String get meshMemoryEmpty => '暂无符合条件的超级记忆。';
+
+  @override
+  String get meshMemoryCoreSectionTitle => '常驻个人画像与习惯';
+
+  @override
+  String get meshMemoryCoreSectionFooter => '常驻提供给悬浮球 AI，记住你的名字、称呼、职业与习惯；随时可编辑或忘掉。';
+
+  @override
+  String get meshMemoryWorkSectionTitle => '跨端工作记录';
+
+  @override
+  String get meshMemoryCategoryLabel => '类别';
+
+  @override
+  String get meshMemoryCategoryProfile => '个人画像';
+
+  @override
+  String get meshMemoryCategoryPreference => '偏好习惯';
+
+  @override
+  String get meshMemoryCategoryProject => '项目';
+
+  @override
+  String get meshMemoryCategoryNote => '备忘';
+
+  @override
+  String get meshMemoryCoreBadge => '常驻画像';
 
   @override
   String get meshMemoryAddTitle => '添加一条记忆';
@@ -13071,7 +13098,7 @@ class L10nZh extends L10n {
   String get meshMemoryKindEpisode => '工作事件';
 
   @override
-  String get meshMemoryKindFact => '长期偏好';
+  String get meshMemoryKindFact => '长期记忆';
 
   @override
   String get modeSheetTitle => '模式';

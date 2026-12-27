@@ -13670,7 +13670,7 @@ class L10nEn extends L10n {
 
   @override
   String get meshMemoryEnabledHint =>
-      'Automatically remembers floating-orb work (including sub-agents) and preferences, syncing to other online devices on your account.';
+      'Focuses on floating-orb work episodes (including sub-agents) while filtering idle chit-chat, keeping only explicitly stated profile and habit facts.';
 
   @override
   String get meshMemoryMailbox => 'Offline encrypted mailbox (off by default)';
@@ -13761,10 +13761,38 @@ class L10nEn extends L10n {
   String get meshMemoryFilterEpisode => 'Episodes';
 
   @override
-  String get meshMemoryFilterFact => 'Facts';
+  String get meshMemoryFilterFact => 'Profile & facts';
 
   @override
   String get meshMemoryEmpty => 'No matching Super Memory items.';
+
+  @override
+  String get meshMemoryCoreSectionTitle => 'Core profile & habits';
+
+  @override
+  String get meshMemoryCoreSectionFooter =>
+      'Pinned in context so the AI remembers your name, preferred address, role, and habits. Edit or forget anytime.';
+
+  @override
+  String get meshMemoryWorkSectionTitle => 'Cross-device work';
+
+  @override
+  String get meshMemoryCategoryLabel => 'Category';
+
+  @override
+  String get meshMemoryCategoryProfile => 'Profile';
+
+  @override
+  String get meshMemoryCategoryPreference => 'Preference';
+
+  @override
+  String get meshMemoryCategoryProject => 'Project';
+
+  @override
+  String get meshMemoryCategoryNote => 'Note';
+
+  @override
+  String get meshMemoryCoreBadge => 'Pinned';
 
   @override
   String get meshMemoryAddTitle => 'Add a memory';

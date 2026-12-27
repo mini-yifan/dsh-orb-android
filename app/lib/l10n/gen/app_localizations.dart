@@ -24069,7 +24069,7 @@ abstract class L10n {
   /// No description provided for @meshMemoryEnabledHint.
   ///
   /// In zh, this message translates to:
-  /// **'自动记录悬浮球模式（含后台子 Agent）做过的事和关键偏好，同步给同账号的其他在线设备。'**
+  /// **'聚焦记录悬浮球模式（含后台子 Agent）的工作事件并过滤琐碎闲聊，同时仅在本人明确说出时保存长期画像与习惯。'**
   String get meshMemoryEnabledHint;
 
   /// No description provided for @meshMemoryMailbox.
@@ -24225,7 +24225,7 @@ abstract class L10n {
   /// No description provided for @meshMemoryFilterFact.
   ///
   /// In zh, this message translates to:
-  /// **'长期偏好'**
+  /// **'画像与偏好'**
   String get meshMemoryFilterFact;
 
   /// No description provided for @meshMemoryEmpty.
@@ -24233,6 +24233,60 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'暂无符合条件的超级记忆。'**
   String get meshMemoryEmpty;
+
+  /// No description provided for @meshMemoryCoreSectionTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'常驻个人画像与习惯'**
+  String get meshMemoryCoreSectionTitle;
+
+  /// No description provided for @meshMemoryCoreSectionFooter.
+  ///
+  /// In zh, this message translates to:
+  /// **'常驻提供给悬浮球 AI，记住你的名字、称呼、职业与习惯；随时可编辑或忘掉。'**
+  String get meshMemoryCoreSectionFooter;
+
+  /// No description provided for @meshMemoryWorkSectionTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'跨端工作记录'**
+  String get meshMemoryWorkSectionTitle;
+
+  /// No description provided for @meshMemoryCategoryLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'类别'**
+  String get meshMemoryCategoryLabel;
+
+  /// No description provided for @meshMemoryCategoryProfile.
+  ///
+  /// In zh, this message translates to:
+  /// **'个人画像'**
+  String get meshMemoryCategoryProfile;
+
+  /// No description provided for @meshMemoryCategoryPreference.
+  ///
+  /// In zh, this message translates to:
+  /// **'偏好习惯'**
+  String get meshMemoryCategoryPreference;
+
+  /// No description provided for @meshMemoryCategoryProject.
+  ///
+  /// In zh, this message translates to:
+  /// **'项目'**
+  String get meshMemoryCategoryProject;
+
+  /// No description provided for @meshMemoryCategoryNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'备忘'**
+  String get meshMemoryCategoryNote;
+
+  /// No description provided for @meshMemoryCoreBadge.
+  ///
+  /// In zh, this message translates to:
+  /// **'常驻画像'**
+  String get meshMemoryCoreBadge;
 
   /// No description provided for @meshMemoryAddTitle.
   ///
@@ -24303,7 +24357,7 @@ abstract class L10n {
   /// No description provided for @meshMemoryKindFact.
   ///
   /// In zh, this message translates to:
-  /// **'长期偏好'**
+  /// **'长期记忆'**
   String get meshMemoryKindFact;
 
   /// No description provided for @modeSheetTitle.

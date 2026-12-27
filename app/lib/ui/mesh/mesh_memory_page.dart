@@ -46,6 +46,9 @@ class _MeshMemoryPageState extends ConsumerState<MeshMemoryPage> {
     super.dispose();
   }
 
+  bool _isCoreProfile(MeshMemoryItem item) =>
+      !item.isEpisode && (item.category == 'profile' || item.category == 'preference');
+
   Future<void> _refresh() async {
     final l10n = appL10n;
     final api = ref.read(meshApiProvider);
@@ -102,14 +105,16 @@ class _MeshMemoryPageState extends ConsumerState<MeshMemoryPage> {
     }
   }
 
-  Future<void> _add() async {
+  Future<void> _add({String initialCategory = 'note'}) async {
     final l10n = context.l10n;
-    final text = await _showTextDialog(
+    final result = await _showTextDialog(
       title: l10n.meshMemoryAddTitle,
       hint: l10n.meshMemoryAddHint,
       confirmLabel: l10n.commonSave,
+      showCategoryPicker: true,
+      initialCategory: initialCategory,
     );
-    if (text == null || text.isEmpty || !mounted) return;
+    if (result == null || result.text.isEmpty || !mounted) return;
     final api = ref.read(meshApiProvider);
     if (api == null) return;
     setState(() {
@@ -117,7 +122,7 @@ class _MeshMemoryPageState extends ConsumerState<MeshMemoryPage> {
       _error = null;
     });
     try {
-      await api.addMemory(text);
+      await api.addMemory(result.text, category: result.category);
       await _refresh();
     } catch (error) {
       if (mounted) {
@@ -131,13 +136,15 @@ class _MeshMemoryPageState extends ConsumerState<MeshMemoryPage> {
   Future<void> _edit(MeshMemoryItem item) async {
     final l10n = context.l10n;
     final initial = item.isEpisode ? item.summary : item.content;
-    final text = await _showTextDialog(
+    final result = await _showTextDialog(
       title: l10n.meshMemoryEditTitle,
       hint: l10n.meshMemoryAddHint,
       initial: initial,
       confirmLabel: l10n.commonSave,
+      showCategoryPicker: !item.isEpisode,
+      initialCategory: item.category,
     );
-    if (text == null || text.isEmpty || !mounted) return;
+    if (result == null || result.text.isEmpty || !mounted) return;
     final api = ref.read(meshApiProvider);
     if (api == null) return;
     setState(() {
@@ -148,7 +155,9 @@ class _MeshMemoryPageState extends ConsumerState<MeshMemoryPage> {
       await api.updateMemory(
         item.kind,
         item.id,
-        item.isEpisode ? {'summary': text} : {'content': text},
+        item.isEpisode
+            ? {'summary': result.text}
+            : {'content': result.text, 'category': result.category},
       );
       await _refresh();
     } catch (error) {
@@ -216,18 +225,22 @@ class _MeshMemoryPageState extends ConsumerState<MeshMemoryPage> {
     }
   }
 
-  Future<String?> _showTextDialog({
+  Future<_MemoryDialogResult?> _showTextDialog({
     required String title,
     required String hint,
     required String confirmLabel,
     String initial = '',
-  }) => showDialog<String>(
+    bool showCategoryPicker = false,
+    String initialCategory = 'note',
+  }) => showDialog<_MemoryDialogResult>(
     context: context,
     builder: (_) => _MemoryTextDialog(
       title: title,
       hint: hint,
       initial: initial,
       confirmLabel: confirmLabel,
+      showCategoryPicker: showCategoryPicker,
+      initialCategory: initialCategory,
     ),
   );
 
@@ -242,10 +255,27 @@ class _MeshMemoryPageState extends ConsumerState<MeshMemoryPage> {
     }
   }
 
+  String _categoryLabel(L10n l10n, String category) {
+    switch (category) {
+      case 'profile':
+        return l10n.meshMemoryCategoryProfile;
+      case 'preference':
+        return l10n.meshMemoryCategoryPreference;
+      case 'project':
+        return l10n.meshMemoryCategoryProject;
+      default:
+        return l10n.meshMemoryCategoryNote;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
+    final showCore = _kind == 'all' || _kind == 'fact';
+    final coreItems = showCore ? _items.where(_isCoreProfile).toList() : const <MeshMemoryItem>[];
+    final otherItems = showCore ? _items.where((i) => !_isCoreProfile(i)).toList() : _items;
+
     return AppPage.list(
       title: l10n.meshMemoryPageTitle,
       subtitle: Text(l10n.meshMemoryPageSubtitle),
@@ -346,25 +376,39 @@ class _MeshMemoryPageState extends ConsumerState<MeshMemoryPage> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
             child: Text(l10n.meshMemoryEmpty),
           )
-        else
-          SettingsSection(
-            children: [
-              for (final item in _items) _memoryItemCard(l10n, item),
-            ],
-          ),
+        else ...[
+          if (coreItems.isNotEmpty)
+            SettingsSection(
+              title: l10n.meshMemoryCoreSectionTitle,
+              footer: Text(l10n.meshMemoryCoreSectionFooter),
+              children: [
+                for (final item in coreItems) _memoryItemCard(l10n, item, isCore: true),
+              ],
+            ),
+          if (otherItems.isNotEmpty)
+            SettingsSection(
+              title: coreItems.isNotEmpty ? l10n.meshMemoryWorkSectionTitle : null,
+              children: [
+                for (final item in otherItems) _memoryItemCard(l10n, item),
+              ],
+            ),
+        ],
       ],
     );
   }
 
-  Widget _memoryItemCard(L10n l10n, MeshMemoryItem item) {
+  Widget _memoryItemCard(L10n l10n, MeshMemoryItem item, {bool isCore = false}) {
     final theme = Theme.of(context);
     final time = DateTime.fromMillisecondsSinceEpoch(item.updatedAt);
     final stamp = '${time.year}-${_two(time.month)}-${_two(time.day)} '
         '${_two(time.hour)}:${_two(time.minute)}';
-    final kindLabel = item.isEpisode ? l10n.meshMemoryKindEpisode : l10n.meshMemoryKindFact;
+    final kindLabel = item.isEpisode
+        ? l10n.meshMemoryKindEpisode
+        : (isCore ? l10n.meshMemoryCoreBadge : l10n.meshMemoryKindFact);
     final sourceDevice = item.originDeviceName.isEmpty ? item.originNodeId : item.originDeviceName;
     final meta = [
       kindLabel,
+      if (!item.isEpisode) _categoryLabel(l10n, item.category),
       if (sourceDevice.isNotEmpty) l10n.meshMemorySourcePrefix(sourceDevice),
       stamp,
     ].join(' · ');
@@ -374,7 +418,12 @@ class _MeshMemoryPageState extends ConsumerState<MeshMemoryPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(meta, style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+          Text(
+            meta,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: isCore ? theme.colorScheme.primary : theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
           if (item.isEpisode && item.title.isNotEmpty) ...[
             const SizedBox(height: 4),
             Text(item.title, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
@@ -461,18 +510,28 @@ class _MeshMemoryPageState extends ConsumerState<MeshMemoryPage> {
   static String _two(int value) => value.toString().padLeft(2, '0');
 }
 
+class _MemoryDialogResult {
+  const _MemoryDialogResult(this.text, this.category);
+  final String text;
+  final String category;
+}
+
 class _MemoryTextDialog extends StatefulWidget {
   const _MemoryTextDialog({
     required this.title,
     required this.hint,
     required this.confirmLabel,
     this.initial = '',
+    this.showCategoryPicker = false,
+    this.initialCategory = 'note',
   });
 
   final String title;
   final String hint;
   final String confirmLabel;
   final String initial;
+  final bool showCategoryPicker;
+  final String initialCategory;
 
   @override
   State<_MemoryTextDialog> createState() => _MemoryTextDialogState();
@@ -480,6 +539,27 @@ class _MemoryTextDialog extends StatefulWidget {
 
 class _MemoryTextDialogState extends State<_MemoryTextDialog> {
   late final TextEditingController _controller = TextEditingController(text: widget.initial);
+  late String _category = _validCategory(widget.initialCategory);
+
+  static String _validCategory(String value) {
+    if (value == 'profile' || value == 'preference' || value == 'project' || value == 'note') {
+      return value;
+    }
+    return 'note';
+  }
+
+  String _categoryLabel(L10n l10n, String category) {
+    switch (category) {
+      case 'profile':
+        return l10n.meshMemoryCategoryProfile;
+      case 'preference':
+        return l10n.meshMemoryCategoryPreference;
+      case 'project':
+        return l10n.meshMemoryCategoryProject;
+      default:
+        return l10n.meshMemoryCategoryNote;
+    }
+  }
 
   @override
   void dispose() {
@@ -488,26 +568,54 @@ class _MemoryTextDialogState extends State<_MemoryTextDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(widget.title),
-    content: TextField(
-      controller: _controller,
-      maxLines: 4,
-      autofocus: true,
-      decoration: InputDecoration(
-        hintText: widget.hint,
-        border: const OutlineInputBorder(),
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return AlertDialog(
+      title: Text(widget.title),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (widget.showCategoryPicker) ...[
+            Text(l10n.meshMemoryCategoryLabel, style: Theme.of(context).textTheme.labelMedium),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final cat in const ['profile', 'preference', 'project', 'note'])
+                  CapsuleChoiceChip(
+                    label: _categoryLabel(l10n, cat),
+                    selected: _category == cat,
+                    onSelected: () => setState(() => _category = cat),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+          ],
+          TextField(
+            controller: _controller,
+            maxLines: 4,
+            autofocus: true,
+            decoration: InputDecoration(
+              hintText: widget.hint,
+              border: const OutlineInputBorder(),
+            ),
+          ),
+        ],
       ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.of(context).pop(),
-        child: Text(context.l10n.commonCancel),
-      ),
-      FilledButton(
-        onPressed: () => Navigator.of(context).pop(_controller.text.trim()),
-        child: Text(widget.confirmLabel),
-      ),
-    ],
-  );
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.commonCancel),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(
+            _MemoryDialogResult(_controller.text.trim(), _category),
+          ),
+          child: Text(widget.confirmLabel),
+        ),
+      ],
+    );
+  }
 }

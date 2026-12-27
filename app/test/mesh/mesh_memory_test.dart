@@ -21,7 +21,7 @@ class _FakeMemoryMeshApi extends MeshApi {
   final List<String> kinds = [];
   final List<Map<String, Object?>> memoryPrefPatches = [];
   final List<Map<String, Object?>> backupPrefPatches = [];
-  final List<String> added = [];
+  final List<(String, String)> added = [];
   final List<(String, String, Map<String, Object?>)> updated = [];
   final List<(String, String, bool)> forgotten = [];
   int syncCalls = 0;
@@ -50,6 +50,15 @@ class _FakeMemoryMeshApi extends MeshApi {
           backupStatus: 'skipped',
         ),
       ],
+    ),
+    const MeshMemoryItem(
+      id: 'f-profile',
+      kind: 'fact',
+      originNodeId: 'phone',
+      originDeviceName: '随身手机',
+      updatedAt: 1760000050000,
+      content: '用户叫老高，称呼你为小奥',
+      category: 'profile',
     ),
     const MeshMemoryItem(
       id: 'f-1',
@@ -142,7 +151,7 @@ class _FakeMemoryMeshApi extends MeshApi {
 
   @override
   Future<MeshMemoryItem> addMemory(String content, {String category = 'note'}) async {
-    added.add(content);
+    added.add((content, category));
     final item = MeshMemoryItem(
       id: 'f-new',
       kind: 'fact',
@@ -170,6 +179,7 @@ class _FakeMemoryMeshApi extends MeshApi {
       title: old.title,
       summary: (patch['summary'] as String?) ?? old.summary,
       content: (patch['content'] as String?) ?? old.content,
+      category: (patch['category'] as String?) ?? old.category,
       artifacts: old.artifacts,
     );
     _items[idx] = next;
@@ -304,6 +314,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
 
     expect(find.textContaining('伙伴小屋'), findsOneWidget);
+    expect(find.text('常驻个人画像与习惯'), findsOneWidget);
+    expect(find.text('跨端工作记录'), findsOneWidget);
+    expect(find.text('用户叫老高，称呼你为小奥'), findsOneWidget);
     expect(find.text('完成季度汇报 PPT'), findsOneWidget);
     expect(find.text('已备份至 云电脑 Win11'), findsOneWidget);
     expect(find.text('仅记录记忆（未备份）'), findsOneWidget);
@@ -311,11 +324,12 @@ void main() {
     expect(find.text('做汇报 PPT 默认用深色简洁风格'), findsOneWidget);
 
     // Filter to facts only.
-    await tester.tap(find.text('长期偏好').first);
+    await tester.tap(find.text('画像与偏好').first);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
     expect(api.kinds.last, 'fact');
     expect(find.text('完成季度汇报 PPT'), findsNothing);
+    expect(find.text('用户叫老高，称呼你为小奥'), findsOneWidget);
     expect(find.text('做汇报 PPT 默认用深色简洁风格'), findsOneWidget);
 
     // Back to all and search.
@@ -327,26 +341,36 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     expect(api.queries.last, 'PPT');
 
-    // Add a memory.
+    // Clear search so all items (including newly added profile fact) are visible.
+    await tester.enterText(find.byType(TextField), '');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    // Add a memory with explicit profile category chosen.
     await tester.tap(find.byTooltip('添加一条记忆'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).last, '项目文档放在 D:\\Work');
+    await tester.tap(find.text('个人画像'));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField).last, '负责 AI 产品架构');
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
-    expect(api.added, ['项目文档放在 D:\\Work']);
+    expect(api.added, [('负责 AI 产品架构', 'profile')]);
 
-    // Edit the first episode.
+    // Edit the pinned profile fact and switch its category to preference.
     await _tapVisible(tester, find.text('编辑').first);
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).last, '已定稿 Q4 PPT');
+    await tester.tap(find.text('偏好习惯'));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField).last, '回答简洁先给结论');
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
-    expect(api.updated.single.$1, 'episode');
-    expect(api.updated.single.$2, 'ep-1');
-    expect(api.updated.single.$3, {'summary': '已定稿 Q4 PPT'});
+    expect(api.updated.single.$1, 'fact');
+    expect(api.updated.single.$2, 'f-profile');
+    expect(api.updated.single.$3, {'content': '回答简洁先给结论', 'category': 'preference'});
 
-    // Forget episode with optional remote backup deletion checked.
-    await _tapVisible(tester, find.text('忘掉').first);
+    // Forget the work episode (after the 3 pinned core facts) with optional backup deletion checked.
+    await _tapVisible(tester, find.text('忘掉').at(3));
     await tester.pumpAndSettle();
     expect(find.text('同时删除备份设备上的对应文件副本'), findsOneWidget);
     await tester.tap(find.text('同时删除备份设备上的对应文件副本'));
