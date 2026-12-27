@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Finish the pet-edge-tuck branch on GitHub: apply the PetOverlay.kt patch,
-regenerate the merged ARB + l10n code with the project tool, drop the
-temporary bridge extension and this scaffolding, then commit and push."""
+"""Finish the pet-edge-tuck branch on GitHub: apply the staged patches, align
+the guide version, regenerate merged ARB + l10n code and the bundled guide
+with the project tools, drop the temporary bridge extension and scaffolding,
+then commit and push."""
 from __future__ import annotations
 
 import subprocess
@@ -17,10 +18,22 @@ def run(*args, cwd=ROOT):
     subprocess.run([str(a) for a in args], cwd=cwd, check=True)
 
 
+def bump_guide_version():
+    for rel in ['docs/guide/README.md', 'docs/guide/harmony/README.md']:
+        p = ROOT / rel
+        s = p.read_text(encoding='utf-8')
+        assert '> dsh-go 0.2.1' in s, rel
+        p.write_text(s.replace('> dsh-go 0.2.1', '> dsh-go 0.2.2', 1), encoding='utf-8')
+
+
 def main():
+    run('git', 'apply', 'tooling/pet_tuck_source.patch')
     run('git', 'apply', 'tooling/pet_tuck_overlay.patch')
+    bump_guide_version()
+
     run('flutter', 'pub', 'get', '--enforce-lockfile', cwd=APP)
     run(sys.executable, 'tool/l10n_merge.py', cwd=APP)
+    run(sys.executable, 'app/tool/guide_sync.py')
 
     # The generated L10n class now has these getters; remove the bridge.
     ext = APP / 'lib/l10n/pet_tuck_l10n.dart'
@@ -35,18 +48,18 @@ def main():
         assert imp in s, rel
         p.write_text(s.replace(imp, '', 1), encoding='utf-8')
 
+    # Remove the temporary scaffolding (including this script and its workflow).
     for rel in [
         '.github/workflows/pet-tuck-apply.yml',
         '.pet-tuck-ready',
+        'tooling/pet_tuck_source.patch',
         'tooling/pet_tuck_overlay.patch',
         'tooling/pet_tuck_finish.py',
+        'tooling/PET_TUCK_FAILED.txt',
     ]:
         p = ROOT / rel
         if p.exists():
             p.unlink()
-    failed = ROOT / 'tooling/PET_TUCK_FAILED.txt'
-    if failed.exists():
-        failed.unlink()
 
     run('git', 'config', 'user.name', 'github-actions[bot]')
     run('git', 'config', 'user.email', '41898282+github-actions[bot]@users.noreply.github.com')

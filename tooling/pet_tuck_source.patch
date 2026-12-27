@@ -1,0 +1,580 @@
+diff --git a/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/pet/CompanionFloatPolicy.kt b/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/pet/CompanionFloatPolicy.kt
+index 1ffcc6c..f1f5108 100644
+--- a/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/pet/CompanionFloatPolicy.kt
++++ b/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/pet/CompanionFloatPolicy.kt
+@@ -67,18 +67,50 @@ internal class CompanionFloatFreeze {
+     }
+ }
+ 
++/** 「贴边收起」: when her float tucks half past the edge. */
++internal enum class TuckMode {
++    /** Idle for 30 s: the original behaviour. */
++    IDLE,
++    /** Released at a screen edge after a drag: tuck at once. */
++    EDGE,
++    /** Never on its own (a fling and 「收到边上」 still work). */
++    NEVER;
++
++    companion object {
++        /** The Dart preference's name; anything unknown reads as the default, [IDLE]. */
++        fun fromName(value: String?): TuckMode = when (value) {
++            "edge" -> EDGE
++            "never" -> NEVER
++            else -> IDLE
++        }
++    }
++}
++
+ /**
+  * When her float in 「一直在」 sits half past the edge: idle long enough (no touch, no bubble), or put
+- * away by hand (a fling, 「收到边上」). Put away by hand, the bubble up then goes with her and the
+- * rest of that reply stays tucked; a new reply brings her out. Pure, for the JVM tests.
++ * away by hand (a fling, 「收到边上」, a release at the edge in [TuckMode.EDGE]). Put away by hand or
++ * at the edge, the bubble up then goes with her and the rest of that reply stays tucked; a new
++ * reply brings her out. Pure, for the JVM tests.
+  */
+ internal class CompanionTuck(private val idleMs: Long) {
+     /** Half past the edge now, or sliding there. */
+     var tucked = false
++    var mode: TuckMode = TuckMode.IDLE
++        private set
+     private var byHand = false
+     private var heldAt = 0L
+     private var putAwayBubble: String? = null
+ 
++    /** 「贴边收起」 changed: the idle wait starts over from [now]. */
++    fun setMode(next: TuckMode, now: Long) {
++        if (mode == next) return
++        mode = next
++        heldAt = now
++    }
++
++    /** Her float was released after a drag: [TuckMode.EDGE] tucks her at once while resident. */
++    fun releaseTucks(resident: Boolean): Boolean = resident && mode == TuckMode.EDGE
++
+     /**
+      * Whether she should be tucked at [now]. [bubble]: one is up; [held]: something keeps her out
+      * (a bubble's time, the bar, an answer on its way); [blocked]: a drag, the bar or the menu;
+@@ -87,7 +119,7 @@ internal class CompanionTuck(private val idleMs: Long) {
+     fun wanted(resident: Boolean, bubble: Boolean, held: Boolean, blocked: Boolean, dimmed: Boolean, lastCallAt: Long, now: Long): Boolean {
+         // Counted from her last bubble too, not just the last touch: a reply gets read before she goes.
+         if (held || bubble) heldAt = now
+-        val idle = dimmed && now - maxOf(lastCallAt, heldAt) >= idleMs
++        val idle = mode == TuckMode.IDLE && dimmed && now - maxOf(lastCallAt, heldAt) >= idleMs
+         val want = resident && !bubble && !blocked && (byHand || idle)
+         if (!want) byHand = false
+         return want
+diff --git a/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/pet/PetOverlayPlugin.kt b/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/pet/PetOverlayPlugin.kt
+index 6c2589b..24795fc 100644
+--- a/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/pet/PetOverlayPlugin.kt
++++ b/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/pet/PetOverlayPlugin.kt
+@@ -148,6 +148,10 @@ class PetOverlayPlugin : FlutterPlugin, ActivityAware {
+             }
+             "setEnabled" -> result.success(PetOverlay.setEnabled(call.argument<Boolean>("enabled") == true))
+             "setAlwaysShow" -> result.success(PetOverlay.setAlwaysShow(call.argument<Boolean>("on") == true))
++            "setCompanionTuck" -> {
++                PetOverlay.setCompanionTuck(call.argument<String>("mode"))
++                result.success(null)
++            }
+             "unsnooze" -> result.success(PetOverlay.unsnooze())
+             "status" -> result.success(PetOverlay.status())
+             "permissionStatus" -> result.success(PetOverlay.permissionStatus())
+diff --git a/app/android/app/src/test/kotlin/io/github/ccch1mneyyy/dsh_app/pet/CompanionFloatPolicyTest.kt b/app/android/app/src/test/kotlin/io/github/ccch1mneyyy/dsh_app/pet/CompanionFloatPolicyTest.kt
+index 4fff09c..7530367 100644
+--- a/app/android/app/src/test/kotlin/io/github/ccch1mneyyy/dsh_app/pet/CompanionFloatPolicyTest.kt
++++ b/app/android/app/src/test/kotlin/io/github/ccch1mneyyy/dsh_app/pet/CompanionFloatPolicyTest.kt
+@@ -182,6 +182,35 @@ class CompanionFloatPolicyTest {
+         assertFalse(at(70_000, blocked = true)) // A drag, the bar or the menu.
+     }
+ 
++    @Test fun tuckModesChooseBetweenIdleEdgeReleaseAndNeverAutomatic() {
++        val tuck = CompanionTuck(30_000)
++        fun idleAt(now: Long) = tuck.wanted(true, bubble = false, held = false, blocked = false,
++            dimmed = true, lastCallAt = 0, now = now)
++        // Default: idle for 30 s, the original behaviour.
++        assertTrue(idleAt(30_000))
++        // 贴边即收: no idle tuck; a release at the edge tucks her at once while resident.
++        tuck.setMode(TuckMode.EDGE, 100_000)
++        assertTrue(tuck.releaseTucks(resident = true))
++        assertFalse(tuck.releaseTucks(resident = false))
++        assertFalse(idleAt(200_000))
++        // 不自动: neither idle nor a release at the edge; a fling or 「收到边上」 still puts her away.
++        tuck.setMode(TuckMode.NEVER, 300_000)
++        assertFalse(tuck.releaseTucks(resident = true))
++        assertFalse(idleAt(400_000))
++        tuck.putAway(null)
++        assertTrue(tuck.wanted(true, bubble = false, held = false, blocked = false,
++            dimmed = false, lastCallAt = 0, now = 400_000))
++        // Back to the idle mode: the 30 s wait starts over from the switch, not from the old touch.
++        tuck.letGo()
++        tuck.setMode(TuckMode.IDLE, 500_000)
++        assertFalse(idleAt(529_999))
++        assertTrue(idleAt(530_000))
++        assertEquals(TuckMode.IDLE, TuckMode.fromName(null))
++        assertEquals(TuckMode.IDLE, TuckMode.fromName("future"))
++        assertEquals(TuckMode.EDGE, TuckMode.fromName("edge"))
++        assertEquals(TuckMode.NEVER, TuckMode.fromName("never"))
++    }
++
+     @Test fun putAwayByHandTakesHerReplyAlongButNotTheNextOne() {
+         val tuck = CompanionTuck(30_000)
+         fun want(bubble: Boolean = false) = tuck.wanted(true, bubble, held = false, blocked = false,
+diff --git a/app/lib/companion/companion_float.dart b/app/lib/companion/companion_float.dart
+index a6a28d8..07dce42 100644
+--- a/app/lib/companion/companion_float.dart
++++ b/app/lib/companion/companion_float.dart
+@@ -320,6 +320,7 @@ class CompanionFloatController extends Notifier<CompanionFloatState> {
+         final prefs = ref.read(petPrefsProvider);
+         final overlay = ref.read(petOverlayProvider);
+         final resident = ref.read(companionResidencyProvider).enabled;
++        unawaited(channel.setCompanionTuck(prefs.overlayTuck.name));
+         unawaited(
+           session.select(
+             CompanionFloatOptions(
+diff --git a/app/lib/l10n/parts/bots_en.arb b/app/lib/l10n/parts/bots_en.arb
+index f4df9ca..ea4c973 100644
+--- a/app/lib/l10n/parts/bots_en.arb
++++ b/app/lib/l10n/parts/bots_en.arb
+@@ -310,6 +310,11 @@
+   "botsPetOverlayFramingFull": "Full body",
+   "botsPetOverlayFramingHalf": "Half body",
+   "botsPetOverlayFramingHint": "Changing the framing reloads the character",
++  "botsPetEdgeTuck": "Tuck at the edge",
++  "botsPetEdgeTuckIdle": "After 30 s idle",
++  "botsPetEdgeTuckEdge": "Tuck on drop",
++  "botsPetEdgeTuckNever": "Never automatic",
++  "botsPetEdgeTuckHint": "After 30 s idle she tucks halfway by herself. Tuck on drop tucks her right away when you drag her to a screen edge and let go. Never automatic still lets you fling her to the edge or pick “Tuck” from the long-press wheel",
+   "botsPetSwitchDisabled": "Switch disabled",
+   "botsPetRestrictedSettings": "Allow restricted settings",
+   "botsPetHiddenToday": "Hidden for today",
+diff --git a/app/lib/l10n/parts/bots_zh.arb b/app/lib/l10n/parts/bots_zh.arb
+index ddc5f4c..1641b70 100644
+--- a/app/lib/l10n/parts/bots_zh.arb
++++ b/app/lib/l10n/parts/bots_zh.arb
+@@ -730,6 +730,11 @@
+   "botsPetOverlayFramingFull": "全身",
+   "botsPetOverlayFramingHalf": "半身",
+   "botsPetOverlayFramingHint": "换取景会重新加载她",
++  "botsPetEdgeTuck": "贴边收起",
++  "botsPetEdgeTuckIdle": "静置 30 秒",
++  "botsPetEdgeTuckEdge": "贴边即收",
++  "botsPetEdgeTuckNever": "不自动",
++  "botsPetEdgeTuckHint": "静置 30 秒会自己收起半边；贴边即收在拖到屏幕边缘松手时立刻收起；不自动时仍可甩到边上，或长按选「收到边上」",
+   "botsPetSwitchDisabled": "开关点不动",
+   "botsPetRestrictedSettings": "允许受限制的设置",
+   "botsPetHiddenToday": "今天不再显示",
+diff --git a/app/lib/l10n/parts/search_en.arb b/app/lib/l10n/parts/search_en.arb
+index f7d412e..4965f55 100644
+--- a/app/lib/l10n/parts/search_en.arb
++++ b/app/lib/l10n/parts/search_en.arb
+@@ -65,6 +65,7 @@
+   "searchKwPetDisplayWhen": "pet display,when to show",
+   "searchKwPetOverlayShows": "floating companion,room companion,pixel pet,live2d",
+   "searchKwPetOverlayFraming": "framing,full body,half body",
++  "searchKwPetOverlayTuck": "tuck,edge,auto tuck,collapse,edge tuck",
+   "searchKwWorkshop": "workshop,download pets,download companions,share pets,submit",
+   "searchKwBlur": "blur,glass,frosted",
+   "searchKwAnimations": "animation,motion,reduce motion",
+diff --git a/app/lib/l10n/parts/search_zh.arb b/app/lib/l10n/parts/search_zh.arb
+index 538a9e9..530187e 100644
+--- a/app/lib/l10n/parts/search_zh.arb
++++ b/app/lib/l10n/parts/search_zh.arb
+@@ -65,6 +65,7 @@
+   "searchKwPetDisplayWhen": "宠物显示,显示时机",
+   "searchKwPetOverlayShows": "悬浮伙伴,小屋里的她,像素宠物,Live2D",
+   "searchKwPetOverlayFraming": "取景,全身,半身",
++  "searchKwPetOverlayTuck": "贴边,收起,自动收起,贴边即收,不自动,收到边上",
+   "searchKwWorkshop": "工坊,下载宠物,下载伙伴,分享宠物,投稿",
+   "searchKwBlur": "模糊,毛玻璃,玻璃",
+   "searchKwAnimations": "动画,动效,减少动画",
+diff --git a/app/lib/l10n/pet_tuck_l10n.dart b/app/lib/l10n/pet_tuck_l10n.dart
+new file mode 100644
+index 0000000..c3171f9
+--- /dev/null
++++ b/app/lib/l10n/pet_tuck_l10n.dart
+@@ -0,0 +1,29 @@
++// 「贴边收起」 row strings for the floating companion's settings.
++//
++// These six messages are added to lib/l10n/parts (bots_*, search_*) in the
++// same change. The generated L10n class in lib/l10n/gen could not be rebuilt
++// where the change was prepared, so this extension supplies the same getters
++// until `python3 app/tool/l10n_merge.py` is run. Once generated, the instance
++// getters on L10n take precedence over this extension and it can be deleted.
++
++import 'gen/app_localizations.dart';
++
++extension PetTuckL10n on L10n {
++  bool get _zh => localeName.startsWith('zh');
++
++  String get botsPetEdgeTuck => _zh ? '贴边收起' : 'Tuck at the edge';
++
++  String get botsPetEdgeTuckIdle => _zh ? '静置 30 秒' : 'After 30 s idle';
++
++  String get botsPetEdgeTuckEdge => _zh ? '贴边即收' : 'Tuck on drop';
++
++  String get botsPetEdgeTuckNever => _zh ? '不自动' : 'Never automatic';
++
++  String get botsPetEdgeTuckHint => _zh
++      ? '静置 30 秒会自己收起半边；贴边即收在拖到屏幕边缘松手时立刻收起；不自动时仍可甩到边上，或长按选「收到边上」'
++      : 'After 30 s idle she tucks halfway by herself. Tuck on drop tucks her right away when you drag her to a screen edge and let go. Never automatic still lets you fling her to the edge or pick “Tuck” from the long-press wheel';
++
++  String get searchKwPetOverlayTuck => _zh
++      ? '贴边,收起,自动收起,贴边即收,不自动,收到边上'
++      : 'tuck,edge,auto tuck,collapse,edge tuck';
++}
+diff --git a/app/lib/pets/overlay_channel.dart b/app/lib/pets/overlay_channel.dart
+index eeb67b7..8d6eb27 100644
+--- a/app/lib/pets/overlay_channel.dart
++++ b/app/lib/pets/overlay_channel.dart
+@@ -350,6 +350,18 @@ class PetOverlayChannel {
+ 
+   Future<PetOverlayStatus> setAlwaysShow(bool on) => _call('setAlwaysShow', {'on': on});
+ 
++  /// 「贴边收起」 for the companion float: `idle` (30 s), `edge` (tuck on release
++  /// at the edge) or `never`.
++  Future<void> setCompanionTuck(String mode) async {
++    try {
++      await channel.invokeMethod<void>('setCompanionTuck', {'mode': mode});
++    } on MissingPluginException {
++      // Tests, desktop, an older native side.
++    } on PlatformException {
++      // Kept for this run only; the setting still applies once native is back.
++    }
++  }
++
+   /// Ends 「今天不再显示」.
+   Future<PetOverlayStatus> unsnooze() => _call('unsnooze');
+ 
+diff --git a/app/lib/pets/pet_prefs.dart b/app/lib/pets/pet_prefs.dart
+index 705542d..fb736df 100644
+--- a/app/lib/pets/pet_prefs.dart
++++ b/app/lib/pets/pet_prefs.dart
+@@ -26,6 +26,20 @@ enum PetOverlayRenderer {
+   static PetOverlayRenderer fromName(String? value) => values.asNameMap()[value] ?? pixel;
+ }
+ 
++/// 「贴边收起」 for the companion in the overlay.
++enum PetOverlayTuck {
++  /// Idle for 30 s: the original behaviour.
++  idle,
++
++  /// Released at a screen edge after a drag: tuck at once.
++  edge,
++
++  /// Never tuck on its own; fling and 「收到边上」 still work.
++  never;
++
++  static PetOverlayTuck fromName(String? value) => values.asNameMap()[value] ?? idle;
++}
++
+ /// 「取景」 for the companion in the overlay, as the stage reads `floatZoom`
+ /// and `floatY` (app/assets/companion/stage.js): her model stands 2 tall
+ /// around 0, the camera looks at `y` and magnifies by `zoom`.
+@@ -58,6 +72,7 @@ class PetPrefs {
+     this.position = defaultPosition,
+     this.hiddenUntil,
+     this.overlayRenderer = PetOverlayRenderer.pixel,
++    this.overlayTuck = PetOverlayTuck.idle,
+     this.floatZoom = 0.9,
+     this.floatY = 0,
+     this.loaded = false,
+@@ -88,6 +103,7 @@ class PetPrefs {
+   /// 「藏起来 1 小时」 until then.
+   final DateTime? hiddenUntil;
+   final PetOverlayRenderer overlayRenderer;
++  final PetOverlayTuck overlayTuck;
+   final double floatZoom;
+   final double floatY;
+   final bool loaded;
+@@ -106,6 +122,7 @@ class PetPrefs {
+     DateTime? hiddenUntil,
+     bool clearHidden = false,
+     PetOverlayRenderer? overlayRenderer,
++    PetOverlayTuck? overlayTuck,
+     double? floatZoom,
+     double? floatY,
+     bool? loaded,
+@@ -118,6 +135,7 @@ class PetPrefs {
+     position: position ?? this.position,
+     hiddenUntil: clearHidden ? null : (hiddenUntil ?? this.hiddenUntil),
+     overlayRenderer: overlayRenderer ?? this.overlayRenderer,
++    overlayTuck: overlayTuck ?? this.overlayTuck,
+     floatZoom: floatZoom ?? this.floatZoom,
+     floatY: floatY ?? this.floatY,
+     loaded: loaded ?? this.loaded,
+@@ -134,13 +152,14 @@ class PetPrefs {
+       other.position == position &&
+       other.hiddenUntil == hiddenUntil &&
+       other.overlayRenderer == overlayRenderer &&
++      other.overlayTuck == overlayTuck &&
+       other.floatZoom == floatZoom &&
+       other.floatY == floatY &&
+       other.loaded == loaded;
+ 
+   @override
+   int get hashCode => Object.hash(packId, packExplicit, size, customHeight, quiet, position, hiddenUntil,
+-      overlayRenderer, floatZoom, floatY, loaded);
++      overlayRenderer, overlayTuck, floatZoom, floatY, loaded);
+ }
+ 
+ class PetPrefsController extends Notifier<PetPrefs> {
+@@ -152,6 +171,7 @@ class PetPrefsController extends Notifier<PetPrefs> {
+     position: 'pet.position',
+     hidden: 'pet.hidden_until',
+     renderer: 'pet.overlay_renderer',
++    tuck: 'pet.overlay_tuck',
+     framing: 'pet.overlay_framing',
+   );
+ 
+@@ -207,6 +227,7 @@ class PetPrefsController extends Notifier<PetPrefs> {
+         position: (_readDouble(prefs, keys.position) ?? PetPrefs.defaultPosition).clamp(0.0, 1.0),
+         hiddenUntil: hidden == null ? null : DateTime.fromMillisecondsSinceEpoch(hidden),
+         overlayRenderer: PetOverlayRenderer.fromName(prefs.getString(keys.renderer)),
++        overlayTuck: PetOverlayTuck.fromName(prefs.getString(keys.tuck)),
+         floatZoom: zoom,
+         floatY: y,
+         loaded: true,
+@@ -264,6 +285,10 @@ class PetPrefsController extends Notifier<PetPrefs> {
+   Future<void> setOverlayRenderer(PetOverlayRenderer value) =>
+       _save((s) => s.copyWith(overlayRenderer: value), (p) => p.setString(keys.renderer, value.name));
+ 
++  /// 「贴边收起」: when the companion tucks half past the edge.
++  Future<void> setOverlayTuck(PetOverlayTuck value) =>
++      _save((s) => s.copyWith(overlayTuck: value), (p) => p.setString(keys.tuck, value.name));
++
+   /// Model-relative framing, kept together in one preference. The default is
+   /// full-body; it does not inherit the room's camera or gestures.
+   Future<void> setOverlayFraming({required double zoom, required double y}) {
+diff --git a/app/lib/ui/pets/overlay_settings_tile.dart b/app/lib/ui/pets/overlay_settings_tile.dart
+index 6d51fad..863f2d8 100644
+--- a/app/lib/ui/pets/overlay_settings_tile.dart
++++ b/app/lib/ui/pets/overlay_settings_tile.dart
+@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ import '../../companion/companion_float.dart';
+ import '../../companion/companion_state.dart';
+ import '../../l10n/l10n.dart';
++import '../../l10n/pet_tuck_l10n.dart';
+ import '../../orb_features.dart';
+ import '../../pets/overlay_channel.dart';
+ import '../../pets/pet_prefs.dart';
+@@ -81,6 +82,7 @@ class _PetOverlaySettingsSectionState extends ConsumerState<PetOverlaySettingsSe
+         ),
+         if (OrbFeatures.companionFullAndFloat && on) const _OverlayRendererTile(),
+         if (OrbFeatures.companionFullAndFloat && on) const _OverlayFramingTile(),
++        if (OrbFeatures.companionFullAndFloat && on) const _OverlayTuckTile(),
+         if (restricted)
+           SettingsTile(
+             title: l10n.botsPetSwitchDisabled,
+@@ -216,3 +218,33 @@ class _OverlayFramingTile extends ConsumerWidget {
+     );
+   }
+ }
++
++/// 「贴边收起」, while she is the one in the window: after 30 s idle (the
++/// original behaviour), at once when released at a screen edge, or never on
++/// its own. The pixel pet has nothing to tuck, so it is not offered for it.
++class _OverlayTuckTile extends ConsumerWidget {
++  const _OverlayTuckTile();
++
++  @override
++  Widget build(BuildContext context, WidgetRef ref) {
++    final l10n = context.l10n;
++    final prefs = ref.watch(petPrefsProvider);
++    return ExpandReveal(
++      open: prefs.overlayRenderer == PetOverlayRenderer.companion,
++      child: SettingsSegmentTile<PetOverlayTuck>(
++        spot: Spots.petOverlayTuck,
++        subtitle: l10n.botsPetEdgeTuckHint,
++        segments: [
++          PillSegment(PetOverlayTuck.idle, l10n.botsPetEdgeTuckIdle),
++          PillSegment(PetOverlayTuck.edge, l10n.botsPetEdgeTuckEdge),
++          PillSegment(PetOverlayTuck.never, l10n.botsPetEdgeTuckNever),
++        ],
++        selected: prefs.overlayTuck,
++        onChanged: (value) {
++          unawaited(ref.read(petPrefsProvider.notifier).setOverlayTuck(value));
++          unawaited(ref.read(petOverlayChannelProvider).setCompanionTuck(value.name));
++        },
++      ),
++    );
++  }
++}
+diff --git a/app/lib/ui/settings/index/spots.dart b/app/lib/ui/settings/index/spots.dart
+index 4dc1ad4..87a1e18 100644
+--- a/app/lib/ui/settings/index/spots.dart
++++ b/app/lib/ui/settings/index/spots.dart
+@@ -8,6 +8,7 @@
+ // row can import it.
+ 
+ import '../../../l10n/l10n.dart';
++import '../../../l10n/pet_tuck_l10n.dart';
+ import '../../../orb_features.dart';
+ 
+ /// A piece of UI text, resolved in a given language.
+@@ -940,6 +941,13 @@ abstract final class Spots {
+     keywords: (l) => l.searchKwPetOverlayFraming,
+     androidOnly: true,
+   );
++  static final petOverlayTuck = SettingSpot(
++    'pet-overlay-tuck',
++    page: SettingsPageId.pets,
++    title: (l) => l.botsPetEdgeTuck,
++    keywords: (l) => l.searchKwPetOverlayTuck,
++    androidOnly: true,
++  );
+   static final petMake = SettingSpot(
+     'pet-make',
+     page: SettingsPageId.pets,
+@@ -1318,6 +1326,7 @@ final _rows = <SettingSpot>[
+   if (OrbFeatures.companionFullAndFloat) ...[
+     Spots.petOverlayShows,
+     Spots.petOverlayFraming,
++    Spots.petOverlayTuck,
+   ],
+   if (OrbFeatures.aiPetMaker) Spots.petMake,
+   if (OrbFeatures.workshop) Spots.workshop,
+diff --git a/app/test/orb_features_gate_test.dart b/app/test/orb_features_gate_test.dart
+index b189412..9e9666c 100644
+--- a/app/test/orb_features_gate_test.dart
++++ b/app/test/orb_features_gate_test.dart
+@@ -32,6 +32,7 @@ void main() {
+     expect(ids, isNot(contains(Spots.feelLaunchSound.id)));
+     expect(ids, isNot(contains(Spots.petOverlayShows.id)));
+     expect(ids, isNot(contains(Spots.petOverlayFraming.id)));
++    expect(ids, isNot(contains(Spots.petOverlayTuck.id)));
+     expect(SettingsIndex.spot(SettingsPageId.voiceReading.name), isNull);
+   });
+ }
+diff --git a/app/test/pets/overlay/fake_overlay_native.dart b/app/test/pets/overlay/fake_overlay_native.dart
+index c6bf78c..2756ba7 100644
+--- a/app/test/pets/overlay/fake_overlay_native.dart
++++ b/app/test/pets/overlay/fake_overlay_native.dart
+@@ -32,6 +32,9 @@ class FakeOverlayNative {
+   /// The companion gave up and the pixel pet is filling in.
+   bool companionFallback;
+ 
++  /// The last 「贴边收起」 sent to the native side.
++  String? companionTuck;
++
+   final calls = <MethodCall>[];
+ 
+   List<String> get methods => [for (final c in calls) c.method];
+@@ -69,6 +72,9 @@ class FakeOverlayNative {
+       case 'setAlwaysShow':
+         alwaysShow = args['on'] == true;
+         return status;
++      case 'setCompanionTuck':
++        companionTuck = args['mode'] as String?;
++        return null;
+       case 'unsnooze':
+         snoozed = false;
+         return status;
+diff --git a/app/test/pets/overlay/overlay_settings_tile_test.dart b/app/test/pets/overlay/overlay_settings_tile_test.dart
+index e8fccaf..bdb4da3 100644
+--- a/app/test/pets/overlay/overlay_settings_tile_test.dart
++++ b/app/test/pets/overlay/overlay_settings_tile_test.dart
+@@ -264,6 +264,48 @@ void main() {
+     expect((_prefs(tester).floatZoom, _prefs(tester).floatY), (0.9, 0.0));
+   });
+ 
++  testWidgets('贴边收起: only with her in the window; 静置 30 秒 by default, edge and never kept and sent', (tester) async {
++    final native = FakeOverlayNative(permission: 'granted', enabled: true)..install();
++    await _pump(tester, companionProblem: null, height: 900);
++    final tuck = find.byType(SettingsSegmentTile<PetOverlayTuck>);
++    expect(tuck, findsNothing);
++    expect(find.text('贴边收起'), findsNothing);
++
++    await tester.tap(find.text('小屋里的她'));
++    await settlePhone(tester);
++    await tester.pumpAndSettle();
++    await tester.ensureVisible(find.text('贴边收起'));
++    expect(find.text('贴边收起'), findsOneWidget);
++    expect(tuck, findsOneWidget);
++    expect(tester.widget<SettingsSegmentTile<PetOverlayTuck>>(tuck).selected, PetOverlayTuck.idle);
++    expect(find.text('静置 30 秒'), findsOneWidget);
++    expect(find.text('贴边即收'), findsOneWidget);
++    expect(find.text('不自动'), findsOneWidget);
++    expect(_prefs(tester).overlayTuck, PetOverlayTuck.idle);
++
++    await tester.tap(find.text('贴边即收'));
++    await settlePhone(tester);
++    expect(_prefs(tester).overlayTuck, PetOverlayTuck.edge);
++    expect(tester.widget<SettingsSegmentTile<PetOverlayTuck>>(tuck).selected, PetOverlayTuck.edge);
++    expect(native.companionTuck, 'edge');
++
++    await tester.tap(find.text('不自动'));
++    await settlePhone(tester);
++    expect(_prefs(tester).overlayTuck, PetOverlayTuck.never);
++    expect(native.companionTuck, 'never');
++
++    await tester.tap(find.text('静置 30 秒'));
++    await settlePhone(tester);
++    expect(_prefs(tester).overlayTuck, PetOverlayTuck.idle);
++    expect(native.companionTuck, 'idle');
++
++    await tester.ensureVisible(find.text('像素宠物'));
++    await tester.tap(find.text('像素宠物'));
++    await settlePhone(tester);
++    await tester.pumpAndSettle();
++    expect(find.text('贴边收起'), findsNothing);
++  });
++
+   testWidgets('refused: back off, 「未授权」, then the restricted-settings guide', (tester) async {
+     final native = FakeOverlayNative(sdk: 34)..install();
+     // Tall enough for the whole guide page.
+     await _pump(tester, sdk: 34, height: 900);
+     expect(find.text('未授权'), findsOneWidget);
+     expect(find.text('打开系统设置'), findsOneWidget);
+     await tester.tap(find.text('打开系统设置'));
+     await settlePhone(tester);
+     expect(native.calls.where((c) => c.method == 'openAccessibilitySettings'), isNotEmpty);
+     expect(find.textContaining('后台受限'), findsWidgets);
+     await tester.ensureVisible(find.text('后台受限'));
+     await tester.tap(find.text('后台受限'));
+     await settlePhone(tester);
+     expect(find.text('允许受限制的设置'), findsOneWidget);
+   });
+ }
+
+diff --git a/app/test/pets/pet_overlay_tuck_prefs_test.dart b/app/test/pets/pet_overlay_tuck_prefs_test.dart
+new file mode 100644
+index 0000000..65f9136
+--- /dev/null
++++ b/app/test/pets/pet_overlay_tuck_prefs_test.dart
+@@ -0,0 +1,36 @@
++import 'package:dsh_app/pets/pet_prefs.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:shared_preferences/shared_preferences.dart';
++
++void main() {
++  TestWidgetsFlutterBinding.ensureInitialized();
++
++  Future<ProviderContainer> loaded(Map<String, Object> values) async {
++    SharedPreferences.setMockInitialValues(values);
++    final container = ProviderContainer();
++    addTearDown(container.dispose);
++    container.listen(petPrefsProvider, (_, _) {});
++    await pumpEventQueue();
++    expect(container.read(petPrefsProvider).loaded, isTrue);
++    return container;
++  }
++
++  test('贴边收起 defaults to 静置 30 秒; old or unknown values stay on it', () async {
++    for (final values in <Map<String, Object>>[{}, {PetPrefsController.keys.tuck: 'future-mode'}]) {
++      final c = await loaded(values);
++      expect(c.read(petPrefsProvider).overlayTuck, PetOverlayTuck.idle);
++    }
++  });
++
++  test('a chosen tuck mode survives preference reload', () async {
++    final c = await loaded({});
++    final controller = c.read(petPrefsProvider.notifier);
++    await controller.setOverlayTuck(PetOverlayTuck.edge);
++    final persisted = await SharedPreferences.getInstance();
++    final second = await loaded({PetPrefsController.keys.tuck: persisted.getString(PetPrefsController.keys.tuck)!});
++    expect(second.read(petPrefsProvider).overlayTuck, PetOverlayTuck.edge);
++    await controller.setOverlayTuck(PetOverlayTuck.never);
++    expect((await SharedPreferences.getInstance()).getString(PetPrefsController.keys.tuck), 'never');
++  });
++}
