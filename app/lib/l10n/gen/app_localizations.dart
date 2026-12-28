@@ -23589,7 +23589,7 @@ abstract class L10n {
   /// No description provided for @meshTitle.
   ///
   /// In zh, this message translates to:
-  /// **'互联'**
+  /// **'dsh-orb互联'**
   String get meshTitle;
 
   /// No description provided for @meshSubtitle.
@@ -24359,6 +24359,480 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'长期记忆'**
   String get meshMemoryKindFact;
+
+  /// No description provided for @meshRemoteTouchpadOpen.
+  ///
+  /// In zh, this message translates to:
+  /// **'远程遥控'**
+  String get meshRemoteTouchpadOpen;
+
+  /// No description provided for @meshRemoteTouchpadTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'远程遥控'**
+  String get meshRemoteTouchpadTitle;
+
+  /// No description provided for @meshRemoteTransportDirect.
+  ///
+  /// In zh, this message translates to:
+  /// **'直连'**
+  String get meshRemoteTransportDirect;
+
+  /// No description provided for @meshRemoteTransportLan.
+  ///
+  /// In zh, this message translates to:
+  /// **'局域网'**
+  String get meshRemoteTransportLan;
+
+  /// No description provided for @meshRemoteTransportRelay.
+  ///
+  /// In zh, this message translates to:
+  /// **'中转'**
+  String get meshRemoteTransportRelay;
+
+  /// No description provided for @meshRemoteTransportTurn.
+  ///
+  /// In zh, this message translates to:
+  /// **'穿透'**
+  String get meshRemoteTransportTurn;
+
+  /// No description provided for @meshRemoteShortcutEsc.
+  ///
+  /// In zh, this message translates to:
+  /// **'Esc'**
+  String get meshRemoteShortcutEsc;
+
+  /// No description provided for @meshRemoteShortcutUndo.
+  ///
+  /// In zh, this message translates to:
+  /// **'撤销'**
+  String get meshRemoteShortcutUndo;
+
+  /// No description provided for @meshRemoteShortcutSwitch.
+  ///
+  /// In zh, this message translates to:
+  /// **'切窗'**
+  String get meshRemoteShortcutSwitch;
+
+  /// No description provided for @meshRemoteShortcutBackspace.
+  ///
+  /// In zh, this message translates to:
+  /// **'退格'**
+  String get meshRemoteShortcutBackspace;
+
+  /// No description provided for @meshRemoteShortcutEnter.
+  ///
+  /// In zh, this message translates to:
+  /// **'回车'**
+  String get meshRemoteShortcutEnter;
+
+  /// No description provided for @meshRemoteShortcutMore.
+  ///
+  /// In zh, this message translates to:
+  /// **'更多快捷键'**
+  String get meshRemoteShortcutMore;
+
+  /// No description provided for @meshRemoteMoreShortcutsTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'更多快捷键与组合键'**
+  String get meshRemoteMoreShortcutsTitle;
+
+  /// No description provided for @meshRemoteShortcutsGroupEdit.
+  ///
+  /// In zh, this message translates to:
+  /// **'常用编辑'**
+  String get meshRemoteShortcutsGroupEdit;
+
+  /// No description provided for @meshRemoteShortcutsGroupSystem.
+  ///
+  /// In zh, this message translates to:
+  /// **'窗口与系统'**
+  String get meshRemoteShortcutsGroupSystem;
+
+  /// No description provided for @meshRemoteShortcutsGroupNav.
+  ///
+  /// In zh, this message translates to:
+  /// **'导航与方向键'**
+  String get meshRemoteShortcutsGroupNav;
+
+  /// No description provided for @meshRemoteShortcutsGroupCombo.
+  ///
+  /// In zh, this message translates to:
+  /// **'自定义组合键'**
+  String get meshRemoteShortcutsGroupCombo;
+
+  /// No description provided for @meshRemoteShortcutsComboHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'点选修饰键后，再点击下方按键即可发送组合键'**
+  String get meshRemoteShortcutsComboHint;
+
+  /// No description provided for @meshRemoteShortcutsComboActive.
+  ///
+  /// In zh, this message translates to:
+  /// **'已选修饰：{mods}'**
+  String meshRemoteShortcutsComboActive(String mods);
+
+  /// No description provided for @meshRemoteShortcutsSent.
+  ///
+  /// In zh, this message translates to:
+  /// **'已发送 {combo}'**
+  String meshRemoteShortcutsSent(String combo);
+
+  /// No description provided for @meshRemoteShortcutCopy.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制'**
+  String get meshRemoteShortcutCopy;
+
+  /// No description provided for @meshRemoteShortcutPaste.
+  ///
+  /// In zh, this message translates to:
+  /// **'粘贴'**
+  String get meshRemoteShortcutPaste;
+
+  /// No description provided for @meshRemoteShortcutCut.
+  ///
+  /// In zh, this message translates to:
+  /// **'剪切'**
+  String get meshRemoteShortcutCut;
+
+  /// No description provided for @meshRemoteShortcutSelectAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全选'**
+  String get meshRemoteShortcutSelectAll;
+
+  /// No description provided for @meshRemoteShortcutRedo.
+  ///
+  /// In zh, this message translates to:
+  /// **'重做'**
+  String get meshRemoteShortcutRedo;
+
+  /// No description provided for @meshRemoteShortcutSave.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存'**
+  String get meshRemoteShortcutSave;
+
+  /// No description provided for @meshRemoteShortcutFind.
+  ///
+  /// In zh, this message translates to:
+  /// **'查找'**
+  String get meshRemoteShortcutFind;
+
+  /// No description provided for @meshRemoteShortcutDelete.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除'**
+  String get meshRemoteShortcutDelete;
+
+  /// No description provided for @meshRemoteShortcutCloseTab.
+  ///
+  /// In zh, this message translates to:
+  /// **'关标签'**
+  String get meshRemoteShortcutCloseTab;
+
+  /// No description provided for @meshRemoteShortcutCloseWin.
+  ///
+  /// In zh, this message translates to:
+  /// **'关窗口'**
+  String get meshRemoteShortcutCloseWin;
+
+  /// No description provided for @meshRemoteShortcutQuitApp.
+  ///
+  /// In zh, this message translates to:
+  /// **'退出应用'**
+  String get meshRemoteShortcutQuitApp;
+
+  /// No description provided for @meshRemoteShortcutRefresh.
+  ///
+  /// In zh, this message translates to:
+  /// **'刷新'**
+  String get meshRemoteShortcutRefresh;
+
+  /// No description provided for @meshRemoteShortcutLock.
+  ///
+  /// In zh, this message translates to:
+  /// **'锁屏'**
+  String get meshRemoteShortcutLock;
+
+  /// No description provided for @meshRemoteShortcutSpotlight.
+  ///
+  /// In zh, this message translates to:
+  /// **'聚焦搜索'**
+  String get meshRemoteShortcutSpotlight;
+
+  /// No description provided for @meshRemoteShortcutSpace.
+  ///
+  /// In zh, this message translates to:
+  /// **'空格'**
+  String get meshRemoteShortcutSpace;
+
+  /// No description provided for @meshRemoteShortcutClearMods.
+  ///
+  /// In zh, this message translates to:
+  /// **'清空'**
+  String get meshRemoteShortcutClearMods;
+
+  /// No description provided for @meshRemoteLeftClick.
+  ///
+  /// In zh, this message translates to:
+  /// **'左键'**
+  String get meshRemoteLeftClick;
+
+  /// No description provided for @meshRemoteRightClick.
+  ///
+  /// In zh, this message translates to:
+  /// **'右键'**
+  String get meshRemoteRightClick;
+
+  /// No description provided for @meshRemoteHoldToTalk.
+  ///
+  /// In zh, this message translates to:
+  /// **'按住说话，发送到电脑光标处'**
+  String get meshRemoteHoldToTalk;
+
+  /// No description provided for @meshRemoteReleaseToSend.
+  ///
+  /// In zh, this message translates to:
+  /// **'松开 发送'**
+  String get meshRemoteReleaseToSend;
+
+  /// No description provided for @meshRemoteReleaseToCancel.
+  ///
+  /// In zh, this message translates to:
+  /// **'松开 取消'**
+  String get meshRemoteReleaseToCancel;
+
+  /// No description provided for @meshRemoteSlideUpCancel.
+  ///
+  /// In zh, this message translates to:
+  /// **'上滑取消'**
+  String get meshRemoteSlideUpCancel;
+
+  /// No description provided for @meshRemoteListening.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在聆听'**
+  String get meshRemoteListening;
+
+  /// No description provided for @meshRemoteTranscribing.
+  ///
+  /// In zh, this message translates to:
+  /// **'识别中…'**
+  String get meshRemoteTranscribing;
+
+  /// No description provided for @meshRemoteHoldTooShort.
+  ///
+  /// In zh, this message translates to:
+  /// **'按住说话时间太短'**
+  String get meshRemoteHoldTooShort;
+
+  /// No description provided for @meshRemoteTypeHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'输入文字，直接发送到电脑光标处'**
+  String get meshRemoteTypeHint;
+
+  /// No description provided for @meshRemoteSend.
+  ///
+  /// In zh, this message translates to:
+  /// **'发送'**
+  String get meshRemoteSend;
+
+  /// No description provided for @meshRemoteSentText.
+  ///
+  /// In zh, this message translates to:
+  /// **'已输入「{text}」'**
+  String meshRemoteSentText(String text);
+
+  /// No description provided for @meshRemoteAccessibilityMissing.
+  ///
+  /// In zh, this message translates to:
+  /// **'电脑未开启辅助功能权限，请在系统设置中授权 DeepSeek Harness 后重试。'**
+  String get meshRemoteAccessibilityMissing;
+
+  /// No description provided for @meshRemoteUpgradeRequired.
+  ///
+  /// In zh, this message translates to:
+  /// **'目标电脑的插件版本较旧，暂不支持远程遥控，请先更新桌面端。'**
+  String get meshRemoteUpgradeRequired;
+
+  /// No description provided for @meshRemoteElevatedWindow.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前焦点窗口为管理员权限，系统可能拦截模拟键鼠。'**
+  String get meshRemoteElevatedWindow;
+
+  /// No description provided for @meshRemoteDeviceOffline.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前设备已离线，请切换到其他在线电脑。'**
+  String get meshRemoteDeviceOffline;
+
+  /// No description provided for @meshRemoteNoDevices.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂无可遥控的在线电脑（支持 Windows / Mac）。'**
+  String get meshRemoteNoDevices;
+
+  /// No description provided for @meshRemoteSettingsTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'触控板设置'**
+  String get meshRemoteSettingsTitle;
+
+  /// No description provided for @meshRemotePointerSpeed.
+  ///
+  /// In zh, this message translates to:
+  /// **'指针灵敏度'**
+  String get meshRemotePointerSpeed;
+
+  /// No description provided for @meshRemoteScrollSpeed.
+  ///
+  /// In zh, this message translates to:
+  /// **'滚轮速度'**
+  String get meshRemoteScrollSpeed;
+
+  /// No description provided for @meshRemoteNaturalScroll.
+  ///
+  /// In zh, this message translates to:
+  /// **'自然滚动'**
+  String get meshRemoteNaturalScroll;
+
+  /// No description provided for @meshRemoteTapToClick.
+  ///
+  /// In zh, this message translates to:
+  /// **'轻点触控板点击'**
+  String get meshRemoteTapToClick;
+
+  /// No description provided for @meshRemoteModeVoice.
+  ///
+  /// In zh, this message translates to:
+  /// **'切换到语音输入'**
+  String get meshRemoteModeVoice;
+
+  /// No description provided for @meshRemoteModeKeyboard.
+  ///
+  /// In zh, this message translates to:
+  /// **'切换到键盘输入'**
+  String get meshRemoteModeKeyboard;
+
+  /// No description provided for @meshRemotePadHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'单指移动/长按拖动 · 双指右键/滚动 · 三指切桌面'**
+  String get meshRemotePadHint;
+
+  /// No description provided for @meshRemoteOrbLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'电脑悬浮球'**
+  String get meshRemoteOrbLabel;
+
+  /// No description provided for @meshRemoteOrbOpened.
+  ///
+  /// In zh, this message translates to:
+  /// **'已切换电脑悬浮球'**
+  String get meshRemoteOrbOpened;
+
+  /// No description provided for @meshRemoteOrbDraftSent.
+  ///
+  /// In zh, this message translates to:
+  /// **'已填入悬浮球「{text}」'**
+  String meshRemoteOrbDraftSent(String text);
+
+  /// No description provided for @meshRemoteOrbUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'目标电脑的悬浮球未启动'**
+  String get meshRemoteOrbUnavailable;
+
+  /// No description provided for @meshRemoteOrbListening.
+  ///
+  /// In zh, this message translates to:
+  /// **'悬浮球语音'**
+  String get meshRemoteOrbListening;
+
+  /// No description provided for @meshRemoteDragging.
+  ///
+  /// In zh, this message translates to:
+  /// **'拖拽中'**
+  String get meshRemoteDragging;
+
+  /// No description provided for @meshRemoteGestureTaskView.
+  ///
+  /// In zh, this message translates to:
+  /// **'多任务视图'**
+  String get meshRemoteGestureTaskView;
+
+  /// No description provided for @meshRemoteGestureShowDesktop.
+  ///
+  /// In zh, this message translates to:
+  /// **'显示桌面'**
+  String get meshRemoteGestureShowDesktop;
+
+  /// No description provided for @meshRemoteGesturePrevWindow.
+  ///
+  /// In zh, this message translates to:
+  /// **'上一个窗口'**
+  String get meshRemoteGesturePrevWindow;
+
+  /// No description provided for @meshRemoteGestureNextWindow.
+  ///
+  /// In zh, this message translates to:
+  /// **'下一个窗口'**
+  String get meshRemoteGestureNextWindow;
+
+  /// No description provided for @meshRemoteGestureMissionControl.
+  ///
+  /// In zh, this message translates to:
+  /// **'调度中心'**
+  String get meshRemoteGestureMissionControl;
+
+  /// No description provided for @meshRemoteGestureAppExpose.
+  ///
+  /// In zh, this message translates to:
+  /// **'App 窗口'**
+  String get meshRemoteGestureAppExpose;
+
+  /// No description provided for @meshRemoteGestureSpaceRight.
+  ///
+  /// In zh, this message translates to:
+  /// **'右侧桌面'**
+  String get meshRemoteGestureSpaceRight;
+
+  /// No description provided for @meshRemoteGestureSpaceLeft.
+  ///
+  /// In zh, this message translates to:
+  /// **'左侧桌面'**
+  String get meshRemoteGestureSpaceLeft;
+
+  /// No description provided for @meshRemoteGestureGuideTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'三指手势与悬浮球'**
+  String get meshRemoteGestureGuideTitle;
+
+  /// No description provided for @meshRemoteGestureGuideWin.
+  ///
+  /// In zh, this message translates to:
+  /// **'Windows：三指上滑多任务视图 · 下滑显示桌面 · 左右滑切换窗口'**
+  String get meshRemoteGestureGuideWin;
+
+  /// No description provided for @meshRemoteGestureGuideMac.
+  ///
+  /// In zh, this message translates to:
+  /// **'macOS：三指上滑调度中心 · 下滑 App 窗口 · 左右滑切换桌面'**
+  String get meshRemoteGestureGuideMac;
+
+  /// No description provided for @meshRemoteOrbGuide.
+  ///
+  /// In zh, this message translates to:
+  /// **'悬浮球可拖到左右边缘：单击展开或收起电脑悬浮球，长按语音填入其输入框'**
+  String get meshRemoteOrbGuide;
 
   /// No description provided for @modeSheetTitle.
   ///

@@ -98,6 +98,10 @@ class FeelPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 (call.arguments as? String)?.let(::vibrate)
                 result.success(null)
             }
+            "waveform" -> {
+                (call.arguments as? Map<*, *>)?.let(::vibrateWaveform)
+                result.success(null)
+            }
             "load" -> {
                 @Suppress("UNCHECKED_CAST")
                 (call.arguments as? Map<String, String>)?.let(::load)
@@ -145,6 +149,39 @@ class FeelPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         }
         lastHaptic = name
         lastHapticUntil = SystemClock.uptimeMillis() + (patterns[name]?.maxOfOrNull { it.at + it.swell } ?: 0) + 150
+    }
+
+    /**
+     * Direct timing/amplitude waveform bypass for tactile surfaces (remote touchpad):
+     * some OEM Android 12 HALs flatten all `PRIMITIVE_*` compositions to nearly the same
+     * duration/feel, while `createWaveform` preserves crisp shallow taps vs deep presses.
+     */
+    private fun vibrateWaveform(raw: Map<*, *>) {
+        val vibrator = vibrator ?: return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val rawTimings = (raw["timings"] as? List<*>) ?: return
+        val rawAmps = (raw["amplitudes"] as? List<*>) ?: return
+        if (rawTimings.isEmpty() || rawTimings.size != rawAmps.size) return
+        val timings = LongArray(rawTimings.size) { i ->
+            ((rawTimings[i] as? Number)?.toLong() ?: return).coerceIn(1L, 1000L)
+        }
+        val amplitudes = IntArray(rawAmps.size) { i ->
+            ((rawAmps[i] as? Number)?.toInt() ?: return).coerceIn(0, 255)
+        }
+        val effect = if (vibrator.hasAmplitudeControl()) {
+            VibrationEffect.createWaveform(timings, amplitudes, -1)
+        } else {
+            val totalMs = timings.sum().coerceIn(5L, 500L)
+            VibrationEffect.createOneShot(totalMs, VibrationEffect.DEFAULT_AMPLITUDE)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            vibrator.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_TOUCH))
+        } else {
+            @Suppress("DEPRECATION")
+            vibrator.vibrate(effect, SONIFICATION)
+        }
+        lastHaptic = "waveform"
+        lastHapticUntil = SystemClock.uptimeMillis() + timings.sum() + 100
     }
 
     private fun build(vibrator: Vibrator, beats: List<Beat>): VibrationEffect? {

@@ -12696,7 +12696,7 @@ class L10nZh extends L10n {
   }
 
   @override
-  String get meshTitle => '互联';
+  String get meshTitle => 'dsh-orb互联';
 
   @override
   String get meshSubtitle => '手机加入多设备互联';
@@ -13099,6 +13099,251 @@ class L10nZh extends L10n {
 
   @override
   String get meshMemoryKindFact => '长期记忆';
+
+  @override
+  String get meshRemoteTouchpadOpen => '远程遥控';
+
+  @override
+  String get meshRemoteTouchpadTitle => '远程遥控';
+
+  @override
+  String get meshRemoteTransportDirect => '直连';
+
+  @override
+  String get meshRemoteTransportLan => '局域网';
+
+  @override
+  String get meshRemoteTransportRelay => '中转';
+
+  @override
+  String get meshRemoteTransportTurn => '穿透';
+
+  @override
+  String get meshRemoteShortcutEsc => 'Esc';
+
+  @override
+  String get meshRemoteShortcutUndo => '撤销';
+
+  @override
+  String get meshRemoteShortcutSwitch => '切窗';
+
+  @override
+  String get meshRemoteShortcutBackspace => '退格';
+
+  @override
+  String get meshRemoteShortcutEnter => '回车';
+
+  @override
+  String get meshRemoteShortcutMore => '更多快捷键';
+
+  @override
+  String get meshRemoteMoreShortcutsTitle => '更多快捷键与组合键';
+
+  @override
+  String get meshRemoteShortcutsGroupEdit => '常用编辑';
+
+  @override
+  String get meshRemoteShortcutsGroupSystem => '窗口与系统';
+
+  @override
+  String get meshRemoteShortcutsGroupNav => '导航与方向键';
+
+  @override
+  String get meshRemoteShortcutsGroupCombo => '自定义组合键';
+
+  @override
+  String get meshRemoteShortcutsComboHint => '点选修饰键后，再点击下方按键即可发送组合键';
+
+  @override
+  String meshRemoteShortcutsComboActive(String mods) {
+    return '已选修饰：$mods';
+  }
+
+  @override
+  String meshRemoteShortcutsSent(String combo) {
+    return '已发送 $combo';
+  }
+
+  @override
+  String get meshRemoteShortcutCopy => '复制';
+
+  @override
+  String get meshRemoteShortcutPaste => '粘贴';
+
+  @override
+  String get meshRemoteShortcutCut => '剪切';
+
+  @override
+  String get meshRemoteShortcutSelectAll => '全选';
+
+  @override
+  String get meshRemoteShortcutRedo => '重做';
+
+  @override
+  String get meshRemoteShortcutSave => '保存';
+
+  @override
+  String get meshRemoteShortcutFind => '查找';
+
+  @override
+  String get meshRemoteShortcutDelete => '删除';
+
+  @override
+  String get meshRemoteShortcutCloseTab => '关标签';
+
+  @override
+  String get meshRemoteShortcutCloseWin => '关窗口';
+
+  @override
+  String get meshRemoteShortcutQuitApp => '退出应用';
+
+  @override
+  String get meshRemoteShortcutRefresh => '刷新';
+
+  @override
+  String get meshRemoteShortcutLock => '锁屏';
+
+  @override
+  String get meshRemoteShortcutSpotlight => '聚焦搜索';
+
+  @override
+  String get meshRemoteShortcutSpace => '空格';
+
+  @override
+  String get meshRemoteShortcutClearMods => '清空';
+
+  @override
+  String get meshRemoteLeftClick => '左键';
+
+  @override
+  String get meshRemoteRightClick => '右键';
+
+  @override
+  String get meshRemoteHoldToTalk => '按住说话，发送到电脑光标处';
+
+  @override
+  String get meshRemoteReleaseToSend => '松开 发送';
+
+  @override
+  String get meshRemoteReleaseToCancel => '松开 取消';
+
+  @override
+  String get meshRemoteSlideUpCancel => '上滑取消';
+
+  @override
+  String get meshRemoteListening => '正在聆听';
+
+  @override
+  String get meshRemoteTranscribing => '识别中…';
+
+  @override
+  String get meshRemoteHoldTooShort => '按住说话时间太短';
+
+  @override
+  String get meshRemoteTypeHint => '输入文字，直接发送到电脑光标处';
+
+  @override
+  String get meshRemoteSend => '发送';
+
+  @override
+  String meshRemoteSentText(String text) {
+    return '已输入「$text」';
+  }
+
+  @override
+  String get meshRemoteAccessibilityMissing => '电脑未开启辅助功能权限，请在系统设置中授权 DeepSeek Harness 后重试。';
+
+  @override
+  String get meshRemoteUpgradeRequired => '目标电脑的插件版本较旧，暂不支持远程遥控，请先更新桌面端。';
+
+  @override
+  String get meshRemoteElevatedWindow => '当前焦点窗口为管理员权限，系统可能拦截模拟键鼠。';
+
+  @override
+  String get meshRemoteDeviceOffline => '当前设备已离线，请切换到其他在线电脑。';
+
+  @override
+  String get meshRemoteNoDevices => '暂无可遥控的在线电脑（支持 Windows / Mac）。';
+
+  @override
+  String get meshRemoteSettingsTitle => '触控板设置';
+
+  @override
+  String get meshRemotePointerSpeed => '指针灵敏度';
+
+  @override
+  String get meshRemoteScrollSpeed => '滚轮速度';
+
+  @override
+  String get meshRemoteNaturalScroll => '自然滚动';
+
+  @override
+  String get meshRemoteTapToClick => '轻点触控板点击';
+
+  @override
+  String get meshRemoteModeVoice => '切换到语音输入';
+
+  @override
+  String get meshRemoteModeKeyboard => '切换到键盘输入';
+
+  @override
+  String get meshRemotePadHint => '单指移动/长按拖动 · 双指右键/滚动 · 三指切桌面';
+
+  @override
+  String get meshRemoteOrbLabel => '电脑悬浮球';
+
+  @override
+  String get meshRemoteOrbOpened => '已切换电脑悬浮球';
+
+  @override
+  String meshRemoteOrbDraftSent(String text) {
+    return '已填入悬浮球「$text」';
+  }
+
+  @override
+  String get meshRemoteOrbUnavailable => '目标电脑的悬浮球未启动';
+
+  @override
+  String get meshRemoteOrbListening => '悬浮球语音';
+
+  @override
+  String get meshRemoteDragging => '拖拽中';
+
+  @override
+  String get meshRemoteGestureTaskView => '多任务视图';
+
+  @override
+  String get meshRemoteGestureShowDesktop => '显示桌面';
+
+  @override
+  String get meshRemoteGesturePrevWindow => '上一个窗口';
+
+  @override
+  String get meshRemoteGestureNextWindow => '下一个窗口';
+
+  @override
+  String get meshRemoteGestureMissionControl => '调度中心';
+
+  @override
+  String get meshRemoteGestureAppExpose => 'App 窗口';
+
+  @override
+  String get meshRemoteGestureSpaceRight => '右侧桌面';
+
+  @override
+  String get meshRemoteGestureSpaceLeft => '左侧桌面';
+
+  @override
+  String get meshRemoteGestureGuideTitle => '三指手势与悬浮球';
+
+  @override
+  String get meshRemoteGestureGuideWin => 'Windows：三指上滑多任务视图 · 下滑显示桌面 · 左右滑切换窗口';
+
+  @override
+  String get meshRemoteGestureGuideMac => 'macOS：三指上滑调度中心 · 下滑 App 窗口 · 左右滑切换桌面';
+
+  @override
+  String get meshRemoteOrbGuide => '悬浮球可拖到左右边缘：单击展开或收起电脑悬浮球，长按语音填入其输入框';
 
   @override
   String get modeSheetTitle => '模式';

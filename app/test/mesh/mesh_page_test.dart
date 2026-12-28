@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:dsh_app/state/mesh_state.dart';
 import 'package:dsh_app/ui/mesh/mesh_page.dart';
+import 'package:dsh_app/ui/mesh/mesh_touchpad_page.dart';
 import 'package:dsh_app/usage/usage_ledger.dart';
 import 'package:dsh_app/usage/usage_stats.dart';
 import 'package:dsh_client/dsh_client.dart' show DshConnection;
@@ -163,8 +164,31 @@ class _FakeMeshApi extends MeshApi {
           },
         ],
       },
+      {
+        'nodeId': 'linux-box',
+        'name': 'ubuntu-dev',
+        'platform': 'linux',
+        'online': true,
+        'workspaces': [],
+      },
     ],
   });
+
+  @override
+  Future<MeshRemoteInputStatus> remoteInputStatus(String nodeId) async =>
+      MeshRemoteInputStatus(
+        supported: true,
+        platform: nodeId == 'mac' ? 'darwin' : 'win32',
+        accessibilityGranted: true,
+        transport: 'P2P',
+      );
+
+  @override
+  Future<Map<String, Object?>> sendRemoteInput(
+    String nodeId,
+    List<Map<String, Object?>> events, {
+    Duration timeout = const Duration(seconds: 4),
+  }) async => {'ok': true, 'applied': events.length, 'transport': 'P2P'};
 
   @override
   Future<MeshFrames> page(String nodeId, String sessionId) async => const MeshFrames(events: [], cursor: 0);
@@ -499,6 +523,36 @@ void main() {
     expect(nameField, findsOneWidget);
     // Saved custom name wins over the suggested device model.
     expect(tester.widget<TextField>(nameField).controller?.text, '随身手机2');
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  testWidgets('shows remote touchpad button only for online Windows/Mac peers and opens touchpad page', (tester) async {
+    usePhoneView(tester);
+    final api = _FakeMeshApi(macOnline: false);
+    await tester.pumpWidget(
+      testApp(
+        const MeshPage(),
+        overrides: [meshApiProvider.overrideWithValue(api)],
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    // Online Windows peer shows the remote touchpad button.
+    expect(find.byKey(const ValueKey('mesh_remote_touchpad_pc')), findsOneWidget);
+    // Offline macOS peer does NOT show it.
+    expect(find.byKey(const ValueKey('mesh_remote_touchpad_mac')), findsNothing);
+    // Online Linux peer does NOT show it.
+    expect(find.byKey(const ValueKey('mesh_remote_touchpad_linux-box')), findsNothing);
+    // Self Android phone is not in peer list.
+    expect(find.byKey(const ValueKey('mesh_remote_touchpad_phone')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('mesh_remote_touchpad_pc')));
+    await tester.pumpAndSettle();
+    expect(find.byType(MeshTouchpadPage), findsOneWidget);
+    expect(find.text('win32-asus'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump();

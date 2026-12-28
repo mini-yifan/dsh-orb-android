@@ -13416,7 +13416,7 @@ class L10nEn extends L10n {
   }
 
   @override
-  String get meshTitle => 'Interconnect';
+  String get meshTitle => 'dsh-orb互联';
 
   @override
   String get meshSubtitle => 'Join this phone to multiple devices';
@@ -13834,6 +13834,253 @@ class L10nEn extends L10n {
 
   @override
   String get meshMemoryKindFact => 'Fact';
+
+  @override
+  String get meshRemoteTouchpadOpen => 'Remote control';
+
+  @override
+  String get meshRemoteTouchpadTitle => 'Remote Control';
+
+  @override
+  String get meshRemoteTransportDirect => 'P2P';
+
+  @override
+  String get meshRemoteTransportLan => 'LAN';
+
+  @override
+  String get meshRemoteTransportRelay => 'Relay';
+
+  @override
+  String get meshRemoteTransportTurn => 'TURN';
+
+  @override
+  String get meshRemoteShortcutEsc => 'Esc';
+
+  @override
+  String get meshRemoteShortcutUndo => 'Undo';
+
+  @override
+  String get meshRemoteShortcutSwitch => 'Switch';
+
+  @override
+  String get meshRemoteShortcutBackspace => 'Backspace';
+
+  @override
+  String get meshRemoteShortcutEnter => 'Enter';
+
+  @override
+  String get meshRemoteShortcutMore => 'More shortcuts';
+
+  @override
+  String get meshRemoteMoreShortcutsTitle => 'More Shortcuts & Combos';
+
+  @override
+  String get meshRemoteShortcutsGroupEdit => 'Edit';
+
+  @override
+  String get meshRemoteShortcutsGroupSystem => 'Window & System';
+
+  @override
+  String get meshRemoteShortcutsGroupNav => 'Navigation & Arrows';
+
+  @override
+  String get meshRemoteShortcutsGroupCombo => 'Custom Key Combo';
+
+  @override
+  String get meshRemoteShortcutsComboHint => 'Toggle modifiers, then tap a key below to send';
+
+  @override
+  String meshRemoteShortcutsComboActive(String mods) {
+    return 'Active: $mods';
+  }
+
+  @override
+  String meshRemoteShortcutsSent(String combo) {
+    return 'Sent $combo';
+  }
+
+  @override
+  String get meshRemoteShortcutCopy => 'Copy';
+
+  @override
+  String get meshRemoteShortcutPaste => 'Paste';
+
+  @override
+  String get meshRemoteShortcutCut => 'Cut';
+
+  @override
+  String get meshRemoteShortcutSelectAll => 'Select All';
+
+  @override
+  String get meshRemoteShortcutRedo => 'Redo';
+
+  @override
+  String get meshRemoteShortcutSave => 'Save';
+
+  @override
+  String get meshRemoteShortcutFind => 'Find';
+
+  @override
+  String get meshRemoteShortcutDelete => 'Delete';
+
+  @override
+  String get meshRemoteShortcutCloseTab => 'Close Tab';
+
+  @override
+  String get meshRemoteShortcutCloseWin => 'Close Win';
+
+  @override
+  String get meshRemoteShortcutQuitApp => 'Quit App';
+
+  @override
+  String get meshRemoteShortcutRefresh => 'Refresh';
+
+  @override
+  String get meshRemoteShortcutLock => 'Lock';
+
+  @override
+  String get meshRemoteShortcutSpotlight => 'Spotlight';
+
+  @override
+  String get meshRemoteShortcutSpace => 'Space';
+
+  @override
+  String get meshRemoteShortcutClearMods => 'Clear';
+
+  @override
+  String get meshRemoteLeftClick => 'Left';
+
+  @override
+  String get meshRemoteRightClick => 'Right';
+
+  @override
+  String get meshRemoteHoldToTalk => 'Hold to speak to PC cursor';
+
+  @override
+  String get meshRemoteReleaseToSend => 'Release to Send';
+
+  @override
+  String get meshRemoteReleaseToCancel => 'Release to Cancel';
+
+  @override
+  String get meshRemoteSlideUpCancel => 'Slide up to cancel';
+
+  @override
+  String get meshRemoteListening => 'Listening';
+
+  @override
+  String get meshRemoteTranscribing => 'Transcribing…';
+
+  @override
+  String get meshRemoteHoldTooShort => 'Hold a bit longer to talk';
+
+  @override
+  String get meshRemoteTypeHint => 'Type text directly into the computer cursor';
+
+  @override
+  String get meshRemoteSend => 'Send';
+
+  @override
+  String meshRemoteSentText(String text) {
+    return 'Typed \"$text\"';
+  }
+
+  @override
+  String get meshRemoteAccessibilityMissing =>
+      'Accessibility permission is disabled on this Mac. Allow DeepSeek Harness in System Settings and retry.';
+
+  @override
+  String get meshRemoteUpgradeRequired => 'Update the desktop plugin on this computer to enable remote control.';
+
+  @override
+  String get meshRemoteElevatedWindow => 'Focused window is elevated (Admin). Windows may block simulated input.';
+
+  @override
+  String get meshRemoteDeviceOffline => 'This device is offline. Switch to another online computer.';
+
+  @override
+  String get meshRemoteNoDevices => 'No online desktop computers available (Windows / Mac).';
+
+  @override
+  String get meshRemoteSettingsTitle => 'Touchpad Settings';
+
+  @override
+  String get meshRemotePointerSpeed => 'Pointer speed';
+
+  @override
+  String get meshRemoteScrollSpeed => 'Scroll speed';
+
+  @override
+  String get meshRemoteNaturalScroll => 'Natural scrolling';
+
+  @override
+  String get meshRemoteTapToClick => 'Tap to click';
+
+  @override
+  String get meshRemoteModeVoice => 'Switch to voice input';
+
+  @override
+  String get meshRemoteModeKeyboard => 'Switch to keyboard input';
+
+  @override
+  String get meshRemotePadHint => 'Move / hold to drag · 2-finger right/scroll · 3-finger gestures';
+
+  @override
+  String get meshRemoteOrbLabel => 'Desktop floating ball';
+
+  @override
+  String get meshRemoteOrbOpened => 'Toggled desktop floating ball';
+
+  @override
+  String meshRemoteOrbDraftSent(String text) {
+    return 'Sent to ball: \"$text\"';
+  }
+
+  @override
+  String get meshRemoteOrbUnavailable => 'Desktop floating ball is not running';
+
+  @override
+  String get meshRemoteOrbListening => 'Ball voice';
+
+  @override
+  String get meshRemoteDragging => 'Dragging';
+
+  @override
+  String get meshRemoteGestureTaskView => 'Task View';
+
+  @override
+  String get meshRemoteGestureShowDesktop => 'Show Desktop';
+
+  @override
+  String get meshRemoteGesturePrevWindow => 'Previous Window';
+
+  @override
+  String get meshRemoteGestureNextWindow => 'Next Window';
+
+  @override
+  String get meshRemoteGestureMissionControl => 'Mission Control';
+
+  @override
+  String get meshRemoteGestureAppExpose => 'App Exposé';
+
+  @override
+  String get meshRemoteGestureSpaceRight => 'Next Space';
+
+  @override
+  String get meshRemoteGestureSpaceLeft => 'Previous Space';
+
+  @override
+  String get meshRemoteGestureGuideTitle => '3-finger gestures & orb';
+
+  @override
+  String get meshRemoteGestureGuideWin => 'Windows: 3-finger up Task View · down Desktop · left/right switch windows';
+
+  @override
+  String get meshRemoteGestureGuideMac =>
+      'macOS: 3-finger up Mission Control · down App Exposé · left/right switch Spaces';
+
+  @override
+  String get meshRemoteOrbGuide => 'Drag the orb left/right: tap to toggle the PC ball, hold to dictate into its input';
 
   @override
   String get modeSheetTitle => 'Mode';

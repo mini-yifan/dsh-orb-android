@@ -43,6 +43,10 @@ class MeshNode {
   final int? lastSeenAt;
   final List<MeshWorkspace> workspaces;
 
+  /// True for online Windows / macOS peers that can be driven as a remote touchpad.
+  bool get supportsRemoteTouchpad =>
+      online && !self && (platform == 'win32' || platform == 'darwin');
+
   MeshNode copyWith({List<MeshWorkspace>? workspaces}) => MeshNode(
     nodeId: nodeId,
     name: name,
@@ -634,6 +638,18 @@ class MeshApi {
   Future<MeshBackupPrefs> updateBackupPrefs(Map<String, Object?> patch) async =>
       MeshBackupPrefs.fromJson(await _put('/backup/prefs', patch));
 
+  Future<MeshRemoteInputStatus> remoteInputStatus(String nodeId) async =>
+      MeshRemoteInputStatus.fromJson(
+        await _get('/remote-input/${_segment(nodeId)}/status', timeout: const Duration(seconds: 5)),
+      );
+
+  Future<Map<String, Object?>> sendRemoteInput(
+    String nodeId,
+    List<Map<String, Object?>> events, {
+    Duration timeout = const Duration(seconds: 4),
+  }) async =>
+      _post('/remote-input/${_segment(nodeId)}', {'events': events}, timeout: timeout);
+
   Future<Map<String, Object?>> _put(String path, Object? body) async {
     final response = await connection.putJson('$_root$path', body);
     return _decode(response);
@@ -644,13 +660,13 @@ class MeshApi {
     return _decode(response);
   }
 
-  Future<Map<String, Object?>> _get(String path, {Map<String, String>? query}) async {
-    final response = await connection.get('$_root$path', query: query);
+  Future<Map<String, Object?>> _get(String path, {Map<String, String>? query, Duration? timeout}) async {
+    final response = await connection.get('$_root$path', query: query, timeout: timeout);
     return _decode(response);
   }
 
-  Future<Map<String, Object?>> _post(String path, Object? body) async {
-    final response = await connection.postJson('$_root$path', body);
+  Future<Map<String, Object?>> _post(String path, Object? body, {Duration? timeout}) async {
+    final response = await connection.postJson('$_root$path', body, timeout: timeout);
     return _decode(response);
   }
 
@@ -1058,4 +1074,31 @@ class MeshBackupStatus {
   final bool targetOnline;
   final int localUsedBytes;
   final int localFileCount;
+}
+
+class MeshRemoteInputStatus {
+  const MeshRemoteInputStatus({
+    required this.supported,
+    required this.platform,
+    required this.accessibilityGranted,
+    this.transport = '',
+    this.reason,
+  });
+
+  factory MeshRemoteInputStatus.fromJson(Object? raw) {
+    final json = _record(raw);
+    return MeshRemoteInputStatus(
+      supported: json['supported'] == true,
+      platform: _string(json['platform'], 'unknown'),
+      accessibilityGranted: json['accessibilityGranted'] == true,
+      transport: _string(json['transport']),
+      reason: _stringOrNull(json['reason']),
+    );
+  }
+
+  final bool supported;
+  final String platform;
+  final bool accessibilityGranted;
+  final String transport;
+  final String? reason;
 }

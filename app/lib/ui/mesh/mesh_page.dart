@@ -16,6 +16,7 @@ import '../theme/app_icons.dart';
 import 'mesh_audit_page.dart';
 import 'mesh_memory_page.dart';
 import 'mesh_session_page.dart';
+import 'mesh_touchpad_page.dart';
 import 'mesh_ui.dart';
 
 /// 互联: this phone's view of the Mesh. It talks to the local engine's
@@ -635,6 +636,19 @@ class _MeshPageState extends ConsumerState<MeshPage> {
     }
   }
 
+  void _openTouchpad(MeshNode peer) {
+    final controllable = [
+      for (final node in _tree?.peers ?? const <MeshNode>[])
+        if (node.supportsRemoteTouchpad) node,
+    ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    Navigator.of(context).push(
+      MeshTouchpadPage.route(
+        initialNodeId: peer.nodeId,
+        peers: controllable.isEmpty ? [peer] : controllable,
+      ),
+    );
+  }
+
   Widget _peerSection(L10n l10n, MeshNode peer) {
     final isExpanded = _expandedPeerId == peer.nodeId;
     final children = <Widget>[
@@ -642,7 +656,25 @@ class _MeshPageState extends ConsumerState<MeshPage> {
         icon: AppIcons.remoteHost,
         title: peer.name,
         subtitle: peer.online ? l10n.meshOnline : l10n.meshOffline,
-        trailing: Icon(isExpanded ? AppIcons.collapse : AppIcons.expand, size: 18),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (peer.supportsRemoteTouchpad)
+              Padding(
+                padding: const EdgeInsets.only(right: 4),
+                child: IconButton(
+                  key: ValueKey('mesh_remote_touchpad_${peer.nodeId}'),
+                  tooltip: l10n.meshRemoteTouchpadOpen,
+                  visualDensity: VisualDensity.compact,
+                  constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+                  padding: EdgeInsets.zero,
+                  icon: const Icon(AppIcons.phoneControl, size: 19),
+                  onPressed: () => _openTouchpad(peer),
+                ),
+              ),
+            Icon(isExpanded ? AppIcons.collapse : AppIcons.expand, size: 18),
+          ],
+        ),
         chevron: false,
         onTap: () => setState(() {
           _expandedPeerId = isExpanded ? null : peer.nodeId;

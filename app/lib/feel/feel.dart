@@ -280,8 +280,24 @@ abstract final class Feel {
     haptic(kind);
   }
 
-  static void haptic(Haptic kind) {
-    if (!OrbFeatures.feel) return;
+  /// Plays a direct timing/amplitude waveform on Android linear motors (bypasses OEM
+  /// Android 12 `PRIMITIVE_*` remapping that flattens shallow taps and deep presses).
+  /// Falls back to [fallback] on iOS/other platforms and always respects [prefs.value.haptics].
+  static void pulse(List<int> timings, List<int> amplitudes, {required Haptic fallback}) {
+    if (!prefs.value.haptics || !_inFront) return;
+    if (_nativeHaptics && Platform.isAndroid) {
+      unawaited(
+        _channel
+            .invokeMethod<void>('waveform', {'timings': timings, 'amplitudes': amplitudes})
+            .catchError((Object _) {}),
+      );
+      return;
+    }
+    haptic(fallback, force: true);
+  }
+
+  static void haptic(Haptic kind, {bool force = false}) {
+    if (!force && !OrbFeatures.feel) return;
     if (!prefs.value.haptics || !_inFront) return;
     if (_nativeHaptics) {
       unawaited(_channel.invokeMethod<void>('haptic', kind.name).catchError((Object _) {}));

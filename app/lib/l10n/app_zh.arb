@@ -7465,7 +7465,7 @@
       }
     }
   },
-  "meshTitle": "互联",
+  "meshTitle": "dsh-orb互联",
   "meshSubtitle": "手机加入多设备互联",
   "meshIntro": "加入后可以在这台手机上查看、输入和停止其他设备的会话，也能让其他设备连接这台手机。",
   "meshEngineOff": "本机引擎未运行。",
@@ -7669,6 +7669,113 @@
   },
   "meshMemoryKindEpisode": "工作事件",
   "meshMemoryKindFact": "长期记忆",
+  "meshRemoteTouchpadOpen": "远程遥控",
+  "meshRemoteTouchpadTitle": "远程遥控",
+  "meshRemoteTransportDirect": "直连",
+  "meshRemoteTransportLan": "局域网",
+  "meshRemoteTransportRelay": "中转",
+  "meshRemoteTransportTurn": "穿透",
+  "meshRemoteShortcutEsc": "Esc",
+  "meshRemoteShortcutUndo": "撤销",
+  "meshRemoteShortcutSwitch": "切窗",
+  "meshRemoteShortcutBackspace": "退格",
+  "meshRemoteShortcutEnter": "回车",
+  "meshRemoteShortcutMore": "更多快捷键",
+  "meshRemoteMoreShortcutsTitle": "更多快捷键与组合键",
+  "meshRemoteShortcutsGroupEdit": "常用编辑",
+  "meshRemoteShortcutsGroupSystem": "窗口与系统",
+  "meshRemoteShortcutsGroupNav": "导航与方向键",
+  "meshRemoteShortcutsGroupCombo": "自定义组合键",
+  "meshRemoteShortcutsComboHint": "点选修饰键后，再点击下方按键即可发送组合键",
+  "meshRemoteShortcutsComboActive": "已选修饰：{mods}",
+  "@meshRemoteShortcutsComboActive": {
+    "placeholders": {
+      "mods": {
+        "type": "String"
+      }
+    }
+  },
+  "meshRemoteShortcutsSent": "已发送 {combo}",
+  "@meshRemoteShortcutsSent": {
+    "placeholders": {
+      "combo": {
+        "type": "String"
+      }
+    }
+  },
+  "meshRemoteShortcutCopy": "复制",
+  "meshRemoteShortcutPaste": "粘贴",
+  "meshRemoteShortcutCut": "剪切",
+  "meshRemoteShortcutSelectAll": "全选",
+  "meshRemoteShortcutRedo": "重做",
+  "meshRemoteShortcutSave": "保存",
+  "meshRemoteShortcutFind": "查找",
+  "meshRemoteShortcutDelete": "删除",
+  "meshRemoteShortcutCloseTab": "关标签",
+  "meshRemoteShortcutCloseWin": "关窗口",
+  "meshRemoteShortcutQuitApp": "退出应用",
+  "meshRemoteShortcutRefresh": "刷新",
+  "meshRemoteShortcutLock": "锁屏",
+  "meshRemoteShortcutSpotlight": "聚焦搜索",
+  "meshRemoteShortcutSpace": "空格",
+  "meshRemoteShortcutClearMods": "清空",
+  "meshRemoteLeftClick": "左键",
+  "meshRemoteRightClick": "右键",
+  "meshRemoteHoldToTalk": "按住说话，发送到电脑光标处",
+  "meshRemoteReleaseToSend": "松开 发送",
+  "meshRemoteReleaseToCancel": "松开 取消",
+  "meshRemoteSlideUpCancel": "上滑取消",
+  "meshRemoteListening": "正在聆听",
+  "meshRemoteTranscribing": "识别中…",
+  "meshRemoteHoldTooShort": "按住说话时间太短",
+  "meshRemoteTypeHint": "输入文字，直接发送到电脑光标处",
+  "meshRemoteSend": "发送",
+  "meshRemoteSentText": "已输入「{text}」",
+  "@meshRemoteSentText": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "meshRemoteAccessibilityMissing": "电脑未开启辅助功能权限，请在系统设置中授权 DeepSeek Harness 后重试。",
+  "meshRemoteUpgradeRequired": "目标电脑的插件版本较旧，暂不支持远程遥控，请先更新桌面端。",
+  "meshRemoteElevatedWindow": "当前焦点窗口为管理员权限，系统可能拦截模拟键鼠。",
+  "meshRemoteDeviceOffline": "当前设备已离线，请切换到其他在线电脑。",
+  "meshRemoteNoDevices": "暂无可遥控的在线电脑（支持 Windows / Mac）。",
+  "meshRemoteSettingsTitle": "触控板设置",
+  "meshRemotePointerSpeed": "指针灵敏度",
+  "meshRemoteScrollSpeed": "滚轮速度",
+  "meshRemoteNaturalScroll": "自然滚动",
+  "meshRemoteTapToClick": "轻点触控板点击",
+  "meshRemoteModeVoice": "切换到语音输入",
+  "meshRemoteModeKeyboard": "切换到键盘输入",
+  "meshRemotePadHint": "单指移动/长按拖动 · 双指右键/滚动 · 三指切桌面",
+  "meshRemoteOrbLabel": "电脑悬浮球",
+  "meshRemoteOrbOpened": "已切换电脑悬浮球",
+  "meshRemoteOrbDraftSent": "已填入悬浮球「{text}」",
+  "@meshRemoteOrbDraftSent": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "meshRemoteOrbUnavailable": "目标电脑的悬浮球未启动",
+  "meshRemoteOrbListening": "悬浮球语音",
+  "meshRemoteDragging": "拖拽中",
+  "meshRemoteGestureTaskView": "多任务视图",
+  "meshRemoteGestureShowDesktop": "显示桌面",
+  "meshRemoteGesturePrevWindow": "上一个窗口",
+  "meshRemoteGestureNextWindow": "下一个窗口",
+  "meshRemoteGestureMissionControl": "调度中心",
+  "meshRemoteGestureAppExpose": "App 窗口",
+  "meshRemoteGestureSpaceRight": "右侧桌面",
+  "meshRemoteGestureSpaceLeft": "左侧桌面",
+  "meshRemoteGestureGuideTitle": "三指手势与悬浮球",
+  "meshRemoteGestureGuideWin": "Windows：三指上滑多任务视图 · 下滑显示桌面 · 左右滑切换窗口",
+  "meshRemoteGestureGuideMac": "macOS：三指上滑调度中心 · 下滑 App 窗口 · 左右滑切换桌面",
+  "meshRemoteOrbGuide": "悬浮球可拖到左右边缘：单击展开或收起电脑悬浮球，长按语音填入其输入框",
   "modeSheetTitle": "模式",
   "modeKeyTooltip": "切换模式",
   "modeWork": "工作",
