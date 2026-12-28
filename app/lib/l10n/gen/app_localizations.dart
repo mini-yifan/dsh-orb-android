@@ -24834,6 +24834,78 @@ abstract class L10n {
   /// **'悬浮球可拖到左右边缘：单击展开或收起电脑悬浮球，长按语音填入其输入框'**
   String get meshRemoteOrbGuide;
 
+  /// No description provided for @meshDropReceivedTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'收到来自「{device}」的文件'**
+  String meshDropReceivedTitle(String device);
+
+  /// No description provided for @meshDropSavedHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'已保存在：{path}'**
+  String meshDropSavedHint(String path);
+
+  /// No description provided for @meshDropSectionTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件互传'**
+  String get meshDropSectionTitle;
+
+  /// No description provided for @meshDropSectionFooter.
+  ///
+  /// In zh, this message translates to:
+  /// **'其他设备拖拽快传，以及悬浮球模式下让 AI 跨设备传文件且未指定文件夹时，默认保存到此目录（同名自动重命名，不覆盖）。'**
+  String get meshDropSectionFooter;
+
+  /// No description provided for @meshDropEnabled.
+  ///
+  /// In zh, this message translates to:
+  /// **'开启文件互传'**
+  String get meshDropEnabled;
+
+  /// No description provided for @meshDropEnabledHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭后本机不再接收其他设备的快传文件，AI 对话传输不受影响。'**
+  String get meshDropEnabledHint;
+
+  /// No description provided for @meshDropReceiveDir.
+  ///
+  /// In zh, this message translates to:
+  /// **'默认接收文件路径'**
+  String get meshDropReceiveDir;
+
+  /// No description provided for @meshDropReceiveDirDialogTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'设置默认接收文件路径'**
+  String get meshDropReceiveDirDialogTitle;
+
+  /// No description provided for @meshDropReceiveDirHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'例如：/sdcard/Download/DSH-Go/mesh（留空恢复默认）'**
+  String get meshDropReceiveDirHint;
+
+  /// No description provided for @meshDropPickFolder.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择文件夹'**
+  String get meshDropPickFolder;
+
+  /// No description provided for @meshDropResetDefault.
+  ///
+  /// In zh, this message translates to:
+  /// **'恢复默认'**
+  String get meshDropResetDefault;
+
+  /// No description provided for @meshDropSaved.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件互传设置已保存。'**
+  String get meshDropSaved;
+
   /// No description provided for @modeSheetTitle.
   ///
   /// In zh, this message translates to:

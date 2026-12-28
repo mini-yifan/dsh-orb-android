@@ -15,6 +15,7 @@ class MeshNode {
     required this.online,
     required this.self,
     this.lastSeenAt,
+    this.supportsDrop = false,
     this.workspaces = const [],
   });
 
@@ -31,6 +32,7 @@ class MeshNode {
       online: json['online'] != false,
       self: json['self'] == true,
       lastSeenAt: _integerOrNull(json['lastSeenAt']),
+      supportsDrop: json['supportsDrop'] == true,
       workspaces: workspaces,
     );
   }
@@ -41,6 +43,7 @@ class MeshNode {
   final bool online;
   final bool self;
   final int? lastSeenAt;
+  final bool supportsDrop;
   final List<MeshWorkspace> workspaces;
 
   /// True for online Windows / macOS peers that can be driven as a remote touchpad.
@@ -54,6 +57,7 @@ class MeshNode {
     online: online,
     self: self,
     lastSeenAt: lastSeenAt,
+    supportsDrop: supportsDrop,
     workspaces: workspaces ?? this.workspaces,
   );
 }
@@ -596,6 +600,12 @@ class MeshApi {
 
   Future<void> rename(String name) async => _post('/name', {'name': name});
 
+  Future<MeshPrefs> prefs() async =>
+      MeshPrefs.fromJson(await _get('/prefs'));
+
+  Future<MeshPrefs> updatePrefs(Map<String, Object?> patch) async =>
+      MeshPrefs.fromJson(await _put('/prefs', patch));
+
   Future<MeshMemoryStatus> memoryStatus() async =>
       MeshMemoryStatus.fromJson(await _get('/memory/status'));
 
@@ -649,6 +659,9 @@ class MeshApi {
     Duration timeout = const Duration(seconds: 4),
   }) async =>
       _post('/remote-input/${_segment(nodeId)}', {'events': events}, timeout: timeout);
+
+  Future<MeshDropEventsPage> dropEvents({int since = 0}) async =>
+      MeshDropEventsPage.fromJson(await _get('/drop/events', query: {'since': '$since'}));
 
   Future<Map<String, Object?>> _put(String path, Object? body) async {
     final response = await connection.putJson('$_root$path', body);
@@ -1101,4 +1114,105 @@ class MeshRemoteInputStatus {
   final bool accessibilityGranted;
   final String transport;
   final String? reason;
+}
+
+class MeshPrefs {
+  const MeshPrefs({
+    this.allowIncoming = true,
+    this.allowGuardedTools = false,
+    this.dropEnabled = true,
+    this.receiveDir = '',
+    this.defaultReceiveDir = '/sdcard/Download/DSH-Go/mesh',
+    this.effectiveReceiveDir = '/sdcard/Download/DSH-Go/mesh',
+  });
+
+  factory MeshPrefs.fromJson(Object? raw) {
+    final json = _record(raw);
+    final receiveDir = _string(json['receiveDir']);
+    final defaultDir = _string(json['defaultReceiveDir'], '/sdcard/Download/DSH-Go/mesh');
+    final effective = _string(json['effectiveReceiveDir']);
+    return MeshPrefs(
+      allowIncoming: json['allowIncoming'] != false,
+      allowGuardedTools: json['allowGuardedTools'] == true,
+      dropEnabled: json['dropEnabled'] != false,
+      receiveDir: receiveDir,
+      defaultReceiveDir: defaultDir,
+      effectiveReceiveDir: effective.isNotEmpty
+          ? effective
+          : (receiveDir.trim().isNotEmpty ? receiveDir.trim() : defaultDir),
+    );
+  }
+
+  final bool allowIncoming;
+  final bool allowGuardedTools;
+  final bool dropEnabled;
+  final String receiveDir;
+  final String defaultReceiveDir;
+  final String effectiveReceiveDir;
+}
+
+class MeshDropEvent {
+  const MeshDropEvent({
+    required this.seq,
+    required this.eventId,
+    required this.batchId,
+    required this.senderNodeId,
+    required this.senderDeviceName,
+    required this.receiveDir,
+    required this.savedPaths,
+    required this.itemCount,
+    required this.totalBytes,
+    required this.label,
+    required this.receivedAt,
+  });
+
+  factory MeshDropEvent.fromJson(Object? raw) {
+    final json = _record(raw);
+    return MeshDropEvent(
+      seq: _integer(json['seq']),
+      eventId: _string(json['eventId']),
+      batchId: _string(json['batchId']),
+      senderNodeId: _string(json['senderNodeId']),
+      senderDeviceName: _string(json['senderDeviceName'], 'device'),
+      receiveDir: _string(json['receiveDir']),
+      savedPaths: [
+        for (final item in _list(json['savedPaths']))
+          if (item is String && item.isNotEmpty) item,
+      ],
+      itemCount: _integer(json['itemCount'], 1),
+      totalBytes: _integer(json['totalBytes']),
+      label: _string(json['label']),
+      receivedAt: _integer(json['receivedAt']),
+    );
+  }
+
+  final int seq;
+  final String eventId;
+  final String batchId;
+  final String senderNodeId;
+  final String senderDeviceName;
+  final String receiveDir;
+  final List<String> savedPaths;
+  final int itemCount;
+  final int totalBytes;
+  final String label;
+  final int receivedAt;
+
+  /// Primary path to open when the user taps the received-files notification.
+  String get primaryPath => savedPaths.isNotEmpty ? savedPaths.first : receiveDir;
+}
+
+class MeshDropEventsPage {
+  const MeshDropEventsPage({required this.items, required this.cursor});
+
+  factory MeshDropEventsPage.fromJson(Object? raw) {
+    final json = _record(raw);
+    return MeshDropEventsPage(
+      items: [for (final item in _list(json['items'])) MeshDropEvent.fromJson(item)],
+      cursor: _integer(json['cursor']),
+    );
+  }
+
+  final List<MeshDropEvent> items;
+  final int cursor;
 }

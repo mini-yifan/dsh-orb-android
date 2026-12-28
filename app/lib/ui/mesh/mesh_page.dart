@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -56,11 +57,13 @@ class _MeshPageState extends ConsumerState<MeshPage> {
   String? _creatingWorkspaceKey;
   MeshStatus? _status;
   MeshTree? _tree;
+  MeshPrefs? _prefs;
   MeshMemoryStatus? _memoryStatus;
   MeshBackupStatus? _backupStatus;
   bool _loading = true;
   bool _pairingBusy = false;
   bool _memoryBusy = false;
+  bool _dropBusy = false;
   String? _error;
   Timer? _poll;
   Timer? _linkPoll;
@@ -125,6 +128,7 @@ class _MeshPageState extends ConsumerState<MeshPage> {
           _loading = false;
           _status = null;
           _tree = null;
+          _prefs = null;
           _memoryStatus = null;
           _backupStatus = null;
           _error = null;
@@ -141,6 +145,9 @@ class _MeshPageState extends ConsumerState<MeshPage> {
     try {
       final status = await api.status();
       final tree = status.paired ? await api.tree() : const MeshTree(nodes: [], cursor: 0);
+      final prefs = status.paired
+          ? await api.prefs().then<MeshPrefs?>((v) => v).catchError((_) => null)
+          : null;
       final memoryStatus = status.paired
           ? await api.memoryStatus().then<MeshMemoryStatus?>((v) => v).catchError((_) => null)
           : null;
@@ -151,6 +158,7 @@ class _MeshPageState extends ConsumerState<MeshPage> {
       setState(() {
         _status = status;
         _tree = tree;
+        _prefs = prefs;
         _memoryStatus = memoryStatus;
         _backupStatus = backupStatus;
         _loading = false;
@@ -358,6 +366,7 @@ class _MeshPageState extends ConsumerState<MeshPage> {
           _header(l10n, status!),
           _renameSection(l10n),
           _treeSection(l10n, _tree),
+          if (_prefs != null) _dropSection(l10n, _prefs!),
           if (_memoryStatus != null) _memorySection(l10n, _memoryStatus!),
           if (_backupStatus != null) _backupSection(l10n, _backupStatus!),
           _auditSection(l10n),
@@ -941,6 +950,67 @@ class _MeshPageState extends ConsumerState<MeshPage> {
     await _updateBackupPrefs({'targetNodeId': picked});
   }
 
+  Future<void> _updateDropPrefs(Map<String, Object?> patch, {bool showSaved = false}) async {
+    if (_dropBusy) return;
+    final api = ref.read(meshApiProvider);
+    if (api == null) return;
+    setState(() {
+      _dropBusy = true;
+      _error = null;
+    });
+    try {
+      final updated = await api.updatePrefs(patch);
+      if (mounted) {
+        setState(() => _prefs = updated);
+        if (showSaved) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(content: Text(context.l10n.meshDropSaved)));
+        }
+      }
+      await _refresh(quiet: true);
+    } catch (error) {
+      if (mounted) setState(() => _error = _errorText(error));
+    } finally {
+      if (mounted) setState(() => _dropBusy = false);
+    }
+  }
+
+  Future<void> _editReceiveDir(L10n l10n, MeshPrefs prefs) async {
+    final result = await showDialog<String>(
+      context: context,
+      builder: (_) => _ReceiveDirDialog(
+        initial: prefs.receiveDir.isNotEmpty ? prefs.receiveDir : prefs.effectiveReceiveDir,
+        defaultDir: prefs.defaultReceiveDir,
+      ),
+    );
+    if (result == null || !mounted) return;
+    await _updateDropPrefs({'receiveDir': result}, showSaved: true);
+  }
+
+  Widget _dropSection(L10n l10n, MeshPrefs prefs) {
+    return SettingsSection(
+      title: l10n.meshDropSectionTitle,
+      footer: Text(l10n.meshDropSectionFooter),
+      children: [
+        SettingsSwitchTile(
+          icon: AppIcons.autoSwitch,
+          title: l10n.meshDropEnabled,
+          subtitle: l10n.meshDropEnabledHint,
+          value: prefs.dropEnabled,
+          onChanged: _dropBusy ? null : (v) => unawaited(_updateDropPrefs({'dropEnabled': v}, showSaved: true)),
+        ),
+        SettingsTile(
+          icon: AppIcons.folder,
+          title: l10n.meshDropReceiveDir,
+          subtitle: prefs.effectiveReceiveDir,
+          trailing: const Icon(AppIcons.disclosure, size: 16),
+          onTap: _dropBusy ? null : () => unawaited(_editReceiveDir(l10n, prefs)),
+        ),
+      ],
+    );
+  }
+
   Widget _memorySection(L10n l10n, MeshMemoryStatus memory) {
     final prefs = memory.prefs;
     return SettingsSection(
@@ -1047,6 +1117,91 @@ class _MeshPageState extends ConsumerState<MeshPage> {
       ),
     ],
   );
+}
+
+class _ReceiveDirDialog extends StatefulWidget {
+  const _ReceiveDirDialog({required this.initial, required this.defaultDir});
+
+  final String initial;
+  final String defaultDir;
+
+  @override
+  State<_ReceiveDirDialog> createState() => _ReceiveDirDialogState();
+}
+
+class _ReceiveDirDialogState extends State<_ReceiveDirDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initial);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickFolder() async {
+    try {
+      final path = await FilePicker.getDirectoryPath(
+        initialDirectory: _controller.text.trim().isNotEmpty ? _controller.text.trim() : null,
+      );
+      if (path != null && path.trim().isNotEmpty && mounted) {
+        setState(() => _controller.text = path.trim());
+      }
+    } catch (_) {
+      // Ignore cancelled or unsupported folder pickers; user can still type the path.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return AlertDialog(
+      title: Text(l10n.meshDropReceiveDirDialogTitle),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            controller: _controller,
+            autofocus: true,
+            maxLines: 2,
+            minLines: 1,
+            decoration: InputDecoration(
+              labelText: l10n.meshDropReceiveDir,
+              hintText: l10n.meshDropReceiveDirHint,
+              border: const OutlineInputBorder(),
+            ),
+            onSubmitted: (value) => Navigator.of(context).pop(value.trim()),
+          ),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: _pickFolder,
+              icon: const Icon(AppIcons.folder, size: 18),
+              label: Text(l10n.meshDropPickFolder),
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(''),
+          child: Text(l10n.meshDropResetDefault),
+        ),
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l10n.commonCancel)),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(_controller.text.trim()),
+          child: Text(l10n.commonSave),
+        ),
+      ],
+    );
+  }
 }
 
 class _RenameDialog extends StatefulWidget {

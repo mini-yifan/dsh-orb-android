@@ -14083,6 +14083,48 @@ class L10nEn extends L10n {
   String get meshRemoteOrbGuide => 'Drag the orb left/right: tap to toggle the PC ball, hold to dictate into its input';
 
   @override
+  String meshDropReceivedTitle(String device) {
+    return 'Files received from $device';
+  }
+
+  @override
+  String meshDropSavedHint(String path) {
+    return 'Saved to: $path';
+  }
+
+  @override
+  String get meshDropSectionTitle => 'File Transfer';
+
+  @override
+  String get meshDropSectionFooter =>
+      'Inbound quick drops and AI agent file transfers without an explicit destination folder are saved here (auto-renamed on conflict, never overwritten).';
+
+  @override
+  String get meshDropEnabled => 'Enable file transfer';
+
+  @override
+  String get meshDropEnabledHint =>
+      'When off, this phone stops accepting inbound quick drops. AI chat transfers are unaffected.';
+
+  @override
+  String get meshDropReceiveDir => 'Default receive folder';
+
+  @override
+  String get meshDropReceiveDirDialogTitle => 'Set default receive folder';
+
+  @override
+  String get meshDropReceiveDirHint => 'e.g. /sdcard/Download/DSH-Go/mesh (leave empty for default)';
+
+  @override
+  String get meshDropPickFolder => 'Choose folder';
+
+  @override
+  String get meshDropResetDefault => 'Reset to default';
+
+  @override
+  String get meshDropSaved => 'File transfer settings saved.';
+
+  @override
   String get modeSheetTitle => 'Mode';
 
   @override

@@ -13346,6 +13346,46 @@ class L10nZh extends L10n {
   String get meshRemoteOrbGuide => '悬浮球可拖到左右边缘：单击展开或收起电脑悬浮球，长按语音填入其输入框';
 
   @override
+  String meshDropReceivedTitle(String device) {
+    return '收到来自「$device」的文件';
+  }
+
+  @override
+  String meshDropSavedHint(String path) {
+    return '已保存在：$path';
+  }
+
+  @override
+  String get meshDropSectionTitle => '文件互传';
+
+  @override
+  String get meshDropSectionFooter => '其他设备拖拽快传，以及悬浮球模式下让 AI 跨设备传文件且未指定文件夹时，默认保存到此目录（同名自动重命名，不覆盖）。';
+
+  @override
+  String get meshDropEnabled => '开启文件互传';
+
+  @override
+  String get meshDropEnabledHint => '关闭后本机不再接收其他设备的快传文件，AI 对话传输不受影响。';
+
+  @override
+  String get meshDropReceiveDir => '默认接收文件路径';
+
+  @override
+  String get meshDropReceiveDirDialogTitle => '设置默认接收文件路径';
+
+  @override
+  String get meshDropReceiveDirHint => '例如：/sdcard/Download/DSH-Go/mesh（留空恢复默认）';
+
+  @override
+  String get meshDropPickFolder => '选择文件夹';
+
+  @override
+  String get meshDropResetDefault => '恢复默认';
+
+  @override
+  String get meshDropSaved => '文件互传设置已保存。';
+
+  @override
   String get modeSheetTitle => '模式';
 
   @override

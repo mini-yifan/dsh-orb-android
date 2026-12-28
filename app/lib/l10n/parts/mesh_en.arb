@@ -309,5 +309,31 @@
   "meshRemoteGestureGuideTitle": "3-finger gestures & orb",
   "meshRemoteGestureGuideWin": "Windows: 3-finger up Task View · down Desktop · left/right switch windows",
   "meshRemoteGestureGuideMac": "macOS: 3-finger up Mission Control · down App Exposé · left/right switch Spaces",
-  "meshRemoteOrbGuide": "Drag the orb left/right: tap to toggle the PC ball, hold to dictate into its input"
+  "meshRemoteOrbGuide": "Drag the orb left/right: tap to toggle the PC ball, hold to dictate into its input",
+  "meshDropReceivedTitle": "Files received from {device}",
+  "@meshDropReceivedTitle": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "meshDropSavedHint": "Saved to: {path}",
+  "@meshDropSavedHint": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "meshDropSectionTitle": "File Transfer",
+  "meshDropSectionFooter": "Inbound quick drops and AI agent file transfers without an explicit destination folder are saved here (auto-renamed on conflict, never overwritten).",
+  "meshDropEnabled": "Enable file transfer",
+  "meshDropEnabledHint": "When off, this phone stops accepting inbound quick drops. AI chat transfers are unaffected.",
+  "meshDropReceiveDir": "Default receive folder",
+  "meshDropReceiveDirDialogTitle": "Set default receive folder",
+  "meshDropReceiveDirHint": "e.g. /sdcard/Download/DSH-Go/mesh (leave empty for default)",
+  "meshDropPickFolder": "Choose folder",
+  "meshDropResetDefault": "Reset to default",
+  "meshDropSaved": "File transfer settings saved."
 }

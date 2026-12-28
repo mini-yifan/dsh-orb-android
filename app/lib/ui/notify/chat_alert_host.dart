@@ -6,11 +6,13 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../feel/feel.dart';
 import '../../state/connection_state.dart';
 import '../../state/hosts_state.dart';
+import '../../state/mesh_drop_inbox.dart';
 import '../../state/notify_state.dart';
 import '../bots/bot_alerts.dart';
 import '../common/discard_guard.dart';
@@ -85,6 +87,10 @@ class _ChatAlertHostState extends ConsumerState<ChatAlertHost> {
   }
 
   Future<void> _onTap(NotifyTap tap) async {
+    if (tap.kind == 'mesh-drop') {
+      await openMeshDropTap(context, tap.eventId ?? '');
+      return;
+    }
     if (!mounted || !await DiscardGuard.confirmLeave(context) || !mounted) return;
     widget.onReveal?.call(false);
     // A Bot or group chat notification opens that chat.
@@ -95,6 +101,8 @@ class _ChatAlertHostState extends ConsumerState<ChatAlertHost> {
 
   @override
   Widget build(BuildContext context) {
+    // Keep the Orb Drop inbox poller alive while the local engine is connected.
+    ref.watch(meshDropInboxProvider);
     // Without the native module (widget tests, desktop) nothing starts: no
     // host subscriptions, no tap stream, no banner.
     final native = ref.watch(notifySystemStatusProvider.select((s) => s.value?.native ?? false));
@@ -104,6 +112,32 @@ class _ChatAlertHostState extends ConsumerState<ChatAlertHost> {
       _activate();
     }
     return widget.child ?? const SizedBox.shrink();
+  }
+}
+
+/// Opens a file received via Orb Drop when the user taps its system notification.
+/// Falls back to a clear path SnackBar when the target is a folder or no app can open it.
+Future<bool> openMeshDropTap(
+  BuildContext context,
+  String targetPath, {
+  MethodChannel channel = const MethodChannel('dsh/files'),
+}) async {
+  final trimmed = targetPath.trim();
+  if (trimmed.isEmpty) return false;
+  try {
+    final resolved = await channel.invokeMethod<String>('resolveGuest', {'path': trimmed});
+    final openPath = (resolved != null && resolved.isNotEmpty) ? resolved : trimmed;
+    await channel.invokeMethod<void>('open', {'path': openPath});
+    return true;
+  } on PlatformException {
+    if (context.mounted) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(content: Text('已保存在：$trimmed')),
+      );
+    }
+    return false;
+  } on MissingPluginException {
+    return false;
   }
 }
 

@@ -7776,6 +7776,32 @@
   "meshRemoteGestureGuideWin": "Windows：三指上滑多任务视图 · 下滑显示桌面 · 左右滑切换窗口",
   "meshRemoteGestureGuideMac": "macOS：三指上滑调度中心 · 下滑 App 窗口 · 左右滑切换桌面",
   "meshRemoteOrbGuide": "悬浮球可拖到左右边缘：单击展开或收起电脑悬浮球，长按语音填入其输入框",
+  "meshDropReceivedTitle": "收到来自「{device}」的文件",
+  "@meshDropReceivedTitle": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "meshDropSavedHint": "已保存在：{path}",
+  "@meshDropSavedHint": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "meshDropSectionTitle": "文件互传",
+  "meshDropSectionFooter": "其他设备拖拽快传，以及悬浮球模式下让 AI 跨设备传文件且未指定文件夹时，默认保存到此目录（同名自动重命名，不覆盖）。",
+  "meshDropEnabled": "开启文件互传",
+  "meshDropEnabledHint": "关闭后本机不再接收其他设备的快传文件，AI 对话传输不受影响。",
+  "meshDropReceiveDir": "默认接收文件路径",
+  "meshDropReceiveDirDialogTitle": "设置默认接收文件路径",
+  "meshDropReceiveDirHint": "例如：/sdcard/Download/DSH-Go/mesh（留空恢复默认）",
+  "meshDropPickFolder": "选择文件夹",
+  "meshDropResetDefault": "恢复默认",
+  "meshDropSaved": "文件互传设置已保存。",
   "modeSheetTitle": "模式",
   "modeKeyTooltip": "切换模式",
   "modeWork": "工作",
