@@ -19,6 +19,23 @@ class _RecordingMeshApi extends MeshApi {
   final List<(String nodeId, List<Map<String, Object?>> events)> sent = [];
   final List<String> probed = [];
   final List<(String nodeId, bool includeAll)> listedApps = [];
+  final List<String> fetchedAvatars = [];
+  final Map<String, String> avatarVersions = {};
+  String avatarBase64 =
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
+  @override
+  Future<MeshRemoteOrbAvatar> remoteOrbAvatar(
+    String nodeId, {
+    Duration timeout = const Duration(seconds: 10),
+  }) async {
+    fetchedAvatars.add(nodeId);
+    return MeshRemoteOrbAvatar(
+      version: avatarVersions[nodeId] ?? '',
+      mime: 'image/png',
+      dataBase64: avatarBase64,
+    );
+  }
 
   @override
   Future<MeshRemoteAppsResult> listRemoteApps(
@@ -54,6 +71,7 @@ class _RecordingMeshApi extends MeshApi {
       platform: peer.platform,
       accessibilityGranted: true,
       transport: nodeId == 'mac-1' ? 'P2P' : 'Relay',
+      orbAvatarVersion: avatarVersions[nodeId] ?? '',
     );
   }
 
@@ -632,6 +650,77 @@ void main() {
         (e) => e.$1 == 'mac-1' && e.$2.any((ev) => ev['type'] == 'app' && ev['appId'] == 'cursor'),
       ),
       isTrue,
+    );
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  testWidgets('syncs, caches, and updates mini orb avatar image from desktop', (tester) async {
+    usePhoneView(tester);
+    final api = _RecordingMeshApi([macPeer, winPeer]);
+    api.avatarVersions['mac-1'] = 'preset:heart:100';
+    api.avatarVersions['win-1'] = 'preset:smile:200';
+    await tester.pumpWidget(
+      testApp(
+        const MeshTouchpadPage(initialNodeId: 'mac-1', initialPeers: [macPeer, winPeer]),
+        overrides: [meshApiProvider.overrideWithValue(api)],
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    // Fetches and renders mini orb image for mac-1.
+    expect(api.fetchedAvatars, ['mac-1']);
+    expect(find.byKey(const ValueKey('touchpad_mini_orb_image')), findsOneWidget);
+
+    // Switching to win-1 fetches win-1's avatar.
+    await tester.tap(find.text('Office PC'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(api.fetchedAvatars, ['mac-1', 'win-1']);
+    expect(find.byKey(const ValueKey('touchpad_mini_orb_image')), findsOneWidget);
+
+    // Switching back to mac-1 with unchanged version uses cache (no duplicate fetch).
+    await tester.tap(find.text('MacBook Pro'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(api.fetchedAvatars, ['mac-1', 'win-1']);
+
+    // When desktop avatar version changes, the periodic poll automatically re-fetches.
+    const updatedPng =
+        'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEklEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    api.avatarVersions['mac-1'] = 'preset:cheer:300';
+    api.avatarBase64 = updatedPng;
+    await tester.pump(const Duration(seconds: 9));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(api.fetchedAvatars, ['mac-1', 'win-1', 'mac-1']);
+    expect(find.byKey(const ValueKey('touchpad_mini_orb_image')), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  testWidgets('falls back to icon when desktop does not advertise orbAvatarVersion', (tester) async {
+    usePhoneView(tester);
+    final api = _RecordingMeshApi([macPeer]);
+    await tester.pumpWidget(
+      testApp(
+        const MeshTouchpadPage(initialNodeId: 'mac-1', initialPeers: [macPeer]),
+        overrides: [meshApiProvider.overrideWithValue(api)],
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(api.fetchedAvatars, isEmpty);
+    expect(find.byKey(const ValueKey('touchpad_mini_orb_image')), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('touchpad_mini_orb')),
+        matching: find.byType(Icon),
+      ),
+      findsOneWidget,
     );
 
     await tester.pumpWidget(const SizedBox());

@@ -653,6 +653,13 @@ class MeshApi {
         await _get('/remote-input/${_segment(nodeId)}/status', timeout: const Duration(seconds: 5)),
       );
 
+  Future<MeshRemoteOrbAvatar> remoteOrbAvatar(
+    String nodeId, {
+    Duration timeout = const Duration(seconds: 10),
+  }) async => MeshRemoteOrbAvatar.fromJson(
+    await _get('/remote-input/${_segment(nodeId)}/orb-avatar', timeout: timeout),
+  );
+
   Future<MeshRemoteAppsResult> listRemoteApps(
     String nodeId, {
     bool includeAll = false,
@@ -1108,6 +1115,7 @@ class MeshRemoteInputStatus {
     required this.accessibilityGranted,
     this.transport = '',
     this.reason,
+    this.orbAvatarVersion = '',
   });
 
   factory MeshRemoteInputStatus.fromJson(Object? raw) {
@@ -1118,6 +1126,7 @@ class MeshRemoteInputStatus {
       accessibilityGranted: json['accessibilityGranted'] == true,
       transport: _string(json['transport']),
       reason: _stringOrNull(json['reason']),
+      orbAvatarVersion: _string(json['orbAvatarVersion']),
     );
   }
 
@@ -1126,6 +1135,34 @@ class MeshRemoteInputStatus {
   final bool accessibilityGranted;
   final String transport;
   final String? reason;
+  final String orbAvatarVersion;
+}
+
+class MeshRemoteOrbAvatar {
+  const MeshRemoteOrbAvatar({
+    required this.version,
+    this.mime = 'image/png',
+    this.dataBase64 = '',
+  });
+
+  factory MeshRemoteOrbAvatar.fromJson(Object? raw) {
+    final json = _record(raw);
+    return MeshRemoteOrbAvatar(
+      version: _string(json['version']),
+      mime: _string(json['mime'], 'image/png'),
+      dataBase64: _string(json['dataBase64']),
+    );
+  }
+
+  Map<String, Object?> toJson() => {
+    'version': version,
+    'mime': mime,
+    if (dataBase64.isNotEmpty) 'dataBase64': dataBase64,
+  };
+
+  final String version;
+  final String mime;
+  final String dataBase64;
 }
 
 class MeshRemoteApp {

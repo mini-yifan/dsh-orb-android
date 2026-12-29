@@ -99,6 +99,7 @@ class _MeshTouchpadPageState extends ConsumerState<MeshTouchpadPage>
   static const _prefOrbYFrac = 'mesh_touchpad_orb_y_frac';
   static const _prefAppBtnCorner = 'mesh_touchpad_app_btn_corner';
   static const _prefCustomApps = 'mesh_touchpad_custom_apps_v1';
+  static const _prefOrbAvatars = 'mesh_touchpad_orb_avatars_v1';
 
   static const _peerPollInterval = Duration(seconds: 8);
   static const _moveMinInterval = Duration(milliseconds: 20);
@@ -136,6 +137,8 @@ class _MeshTouchpadPageState extends ConsumerState<MeshTouchpadPage>
   double _orbYFrac = 0.52;
   _QuickAppCorner _appBtnCorner = _QuickAppCorner.bottomLeft;
   final Map<String, MeshRemoteApp> _customApps = {};
+  final Map<String, MeshRemoteOrbAvatar> _orbAvatars = {};
+  final Map<String, String> _orbAvatarFetching = {};
   final Map<int, Uint8List> _iconBytesCache = {};
   final Set<String> _iconHydratingNodes = {};
   bool _launchingApp = false;
@@ -244,12 +247,20 @@ class _MeshTouchpadPageState extends ConsumerState<MeshTouchpadPage>
     unawaited(_probeActiveStatus());
     unawaited(_refreshPeers());
     _peerPollTimer = Timer.periodic(_peerPollInterval, (_) {
-      if (mounted) unawaited(_refreshPeers());
+      if (!mounted) return;
+      unawaited(_refreshPeers());
+      if (!_orbVoiceActive && !_holdingVoice) {
+        unawaited(_probeActiveStatus(quiet: true));
+      }
     });
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_probeActiveStatus(quiet: true));
+      return;
+    }
     if (state == AppLifecycleState.inactive ||
         state == AppLifecycleState.paused) {
       _longPressDragTimer?.cancel();
@@ -333,6 +344,21 @@ class _MeshTouchpadPageState extends ConsumerState<MeshTouchpadPage>
           }
         } catch (_) {}
       }
+      final rawOrbAvatars = prefs.getString(_prefOrbAvatars);
+      final loadedAvatars = <String, MeshRemoteOrbAvatar>{};
+      if (rawOrbAvatars != null && rawOrbAvatars.isNotEmpty) {
+        try {
+          final decoded = jsonDecode(rawOrbAvatars);
+          if (decoded is Map) {
+            for (final entry in decoded.entries) {
+              if (entry.key is String && entry.value is Map) {
+                loadedAvatars[entry.key as String] =
+                    MeshRemoteOrbAvatar.fromJson(entry.value);
+              }
+            }
+          }
+        } catch (_) {}
+      }
       setState(() {
         _pointerSpeed = (prefs.getDouble(_prefPointerSpeed) ?? 1.4).clamp(0.5, 3.0);
         _scrollSpeed = (prefs.getDouble(_prefScrollSpeed) ?? 1.0).clamp(0.5, 2.5);
@@ -344,6 +370,9 @@ class _MeshTouchpadPageState extends ConsumerState<MeshTouchpadPage>
         _customApps
           ..clear()
           ..addAll(loadedApps);
+        _orbAvatars
+          ..clear()
+          ..addAll(loadedAvatars);
       });
     } catch (_) {}
     unawaited(_hydrateActiveAppIcon());
@@ -362,6 +391,10 @@ class _MeshTouchpadPageState extends ConsumerState<MeshTouchpadPage>
       await prefs.setString(
         _prefCustomApps,
         jsonEncode({for (final e in _customApps.entries) e.key: e.value.toJson()}),
+      );
+      await prefs.setString(
+        _prefOrbAvatars,
+        jsonEncode({for (final e in _orbAvatars.entries) e.key: e.value.toJson()}),
       );
     } catch (_) {}
   }
@@ -498,7 +531,7 @@ class _MeshTouchpadPageState extends ConsumerState<MeshTouchpadPage>
     }
   }
 
-  Future<void> _probeActiveStatus() async {
+  Future<void> _probeActiveStatus({bool quiet = false}) async {
     final api = ref.read(meshApiProvider);
     final nodeId = _activeNodeId;
     final gen = _generation;
@@ -510,11 +543,48 @@ class _MeshTouchpadPageState extends ConsumerState<MeshTouchpadPage>
         if (status.transport.isNotEmpty) _transport = status.transport;
         _warning = _warningForStatus(status);
       });
+      if (status.orbAvatarVersion.isNotEmpty) {
+        unawaited(_syncOrbAvatar(nodeId, status.orbAvatarVersion));
+      }
     } catch (error) {
-      if (!mounted || gen != _generation || nodeId != _activeNodeId) return;
+      if (quiet || !mounted || gen != _generation || nodeId != _activeNodeId) return;
       setState(() {
         _warning = _warningForError(error);
       });
+    }
+  }
+
+  Future<void> _syncOrbAvatar(String nodeId, String remoteVersion) async {
+    if (nodeId.isEmpty || remoteVersion.isEmpty) return;
+    final cached = _orbAvatars[nodeId];
+    if (cached != null &&
+        cached.version == remoteVersion &&
+        cached.dataBase64.isNotEmpty) {
+      return;
+    }
+    if (_orbAvatarFetching[nodeId] == remoteVersion) return;
+    final api = ref.read(meshApiProvider) ?? _api;
+    if (api == null) return;
+    _orbAvatarFetching[nodeId] = remoteVersion;
+    try {
+      final avatar = await api.remoteOrbAvatar(nodeId);
+      if (!mounted) return;
+      if (avatar.dataBase64.isEmpty) return;
+      final stored = MeshRemoteOrbAvatar(
+        version: avatar.version.isNotEmpty ? avatar.version : remoteVersion,
+        mime: avatar.mime,
+        dataBase64: avatar.dataBase64,
+      );
+      setState(() {
+        _orbAvatars[nodeId] = stored;
+      });
+      unawaited(_savePrefs());
+    } catch (_) {
+      // Quiet optional orb avatar sync failure.
+    } finally {
+      if (_orbAvatarFetching[nodeId] == remoteVersion) {
+        _orbAvatarFetching.remove(nodeId);
+      }
     }
   }
 
@@ -2469,46 +2539,91 @@ class _MeshTouchpadPageState extends ConsumerState<MeshTouchpadPage>
                           child: AnimatedScale(
                             scale: _orbVoiceActive ? 1.15 : (_orbDragging ? 1.06 : 1.0),
                             duration: const Duration(milliseconds: 120),
-                            child: Container(
-                              width: _orbSize,
-                              height: _orbSize,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                gradient: LinearGradient(
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                  colors: _orbVoiceActive
-                                      ? (_voiceCancelling
-                                          ? [scheme.error, scheme.errorContainer]
-                                          : [scheme.primary, scheme.tertiary])
-                                      : [
-                                          scheme.primaryContainer.withValues(alpha: 0.94),
-                                          scheme.surfaceContainerHighest.withValues(alpha: 0.94),
-                                        ],
-                                ),
-                                border: Border.all(
-                                  color: _orbVoiceActive
-                                      ? scheme.primary.withValues(alpha: 0.85)
-                                      : scheme.primary.withValues(alpha: 0.42),
-                                  width: _orbVoiceActive ? 1.6 : 1.1,
-                                ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: scheme.primary.withValues(
-                                      alpha: _orbVoiceActive ? 0.35 : 0.16,
+                            child: Builder(
+                              builder: (_) {
+                                final orbAvatarBytes = _decodeIcon(
+                                  _orbAvatars[_activeNodeId]?.dataBase64 ?? '',
+                                );
+                                final hasAvatar = orbAvatarBytes != null;
+                                return Container(
+                                  width: _orbSize,
+                                  height: _orbSize,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    gradient: hasAvatar
+                                        ? null
+                                        : LinearGradient(
+                                            begin: Alignment.topLeft,
+                                            end: Alignment.bottomRight,
+                                            colors: _orbVoiceActive
+                                                ? (_voiceCancelling
+                                                    ? [scheme.error, scheme.errorContainer]
+                                                    : [scheme.primary, scheme.tertiary])
+                                                : [
+                                                    scheme.primaryContainer.withValues(alpha: 0.94),
+                                                    scheme.surfaceContainerHighest.withValues(alpha: 0.94),
+                                                  ],
+                                          ),
+                                    color: hasAvatar ? scheme.surfaceContainerHighest : null,
+                                    border: Border.all(
+                                      color: _orbVoiceActive
+                                          ? (_voiceCancelling
+                                              ? scheme.error.withValues(alpha: 0.95)
+                                              : scheme.primary.withValues(alpha: 0.92))
+                                          : scheme.primary.withValues(alpha: hasAvatar ? 0.45 : 0.42),
+                                      width: _orbVoiceActive ? 2.0 : 1.2,
                                     ),
-                                    blurRadius: _orbVoiceActive ? 16 : 10,
-                                    offset: const Offset(0, 4),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: (_voiceCancelling && _orbVoiceActive
+                                                ? scheme.error
+                                                : scheme.primary)
+                                            .withValues(
+                                          alpha: _orbVoiceActive ? 0.38 : 0.18,
+                                        ),
+                                        blurRadius: _orbVoiceActive ? 16 : 10,
+                                        offset: const Offset(0, 4),
+                                      ),
+                                    ],
                                   ),
-                                ],
-                              ),
-                              child: Icon(
-                                _orbVoiceActive ? AppIcons.voice : AppIcons.askAi,
-                                size: 22,
-                                color: _orbVoiceActive
-                                    ? scheme.onPrimary
-                                    : scheme.primary,
-                              ),
+                                  child: hasAvatar
+                                      ? ClipOval(
+                                          child: Stack(
+                                            fit: StackFit.expand,
+                                            children: [
+                                              Image.memory(
+                                                orbAvatarBytes,
+                                                key: const ValueKey('touchpad_mini_orb_image'),
+                                                width: _orbSize,
+                                                height: _orbSize,
+                                                fit: BoxFit.cover,
+                                                gaplessPlayback: true,
+                                              ),
+                                              if (_orbVoiceActive)
+                                                ColoredBox(
+                                                  color: _voiceCancelling
+                                                      ? scheme.error.withValues(alpha: 0.58)
+                                                      : Colors.black.withValues(alpha: 0.42),
+                                                  child: const Center(
+                                                    child: Icon(
+                                                      AppIcons.voice,
+                                                      size: 22,
+                                                      color: Colors.white,
+                                                    ),
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
+                                        )
+                                      : Icon(
+                                          _orbVoiceActive ? AppIcons.voice : AppIcons.askAi,
+                                          size: 22,
+                                          color: _orbVoiceActive
+                                              ? scheme.onPrimary
+                                              : scheme.primary,
+                                        ),
+                                );
+                              },
                             ),
                           ),
                         ),
