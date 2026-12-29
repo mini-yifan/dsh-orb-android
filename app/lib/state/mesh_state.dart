@@ -16,6 +16,8 @@ class MeshNode {
     required this.self,
     this.lastSeenAt,
     this.supportsDrop = false,
+    this.transport,
+    this.localIp,
     this.workspaces = const [],
   });
 
@@ -33,6 +35,8 @@ class MeshNode {
       self: json['self'] == true,
       lastSeenAt: _integerOrNull(json['lastSeenAt']),
       supportsDrop: json['supportsDrop'] == true,
+      transport: _stringOrNull(json['transport']),
+      localIp: _stringOrNull(json['localIp']),
       workspaces: workspaces,
     );
   }
@@ -44,6 +48,8 @@ class MeshNode {
   final bool self;
   final int? lastSeenAt;
   final bool supportsDrop;
+  final String? transport;
+  final String? localIp;
   final List<MeshWorkspace> workspaces;
 
   /// True for online Windows / macOS peers that can be driven as a remote touchpad.
@@ -58,6 +64,8 @@ class MeshNode {
     self: self,
     lastSeenAt: lastSeenAt,
     supportsDrop: supportsDrop,
+    transport: transport,
+    localIp: localIp,
     workspaces: workspaces ?? this.workspaces,
   );
 }

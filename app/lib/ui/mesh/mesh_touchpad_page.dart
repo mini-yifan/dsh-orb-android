@@ -212,6 +212,7 @@ class _MeshTouchpadPageState extends ConsumerState<MeshTouchpadPage>
     if (_peers.every((p) => p.nodeId != _activeNodeId) && _peers.isNotEmpty) {
       _activeNodeId = _peers.first.nodeId;
     }
+    _transport = _activeNode?.transport ?? '';
 
     // Hidden voice controller: recognized text is injected straight onto the
     // remote computer cursor and NEVER displayed in a phone text box.
@@ -535,6 +536,12 @@ class _MeshTouchpadPageState extends ConsumerState<MeshTouchpadPage>
         ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
       setState(() {
         _peers = onlineDesktops;
+        final activeTransport = _activeNode?.transport;
+        if (activeTransport != null &&
+            activeTransport.isNotEmpty &&
+            activeTransport != _transport) {
+          _transport = activeTransport;
+        }
         if (_peers.isNotEmpty && _peers.every((p) => p.nodeId != _activeNodeId)) {
           _warning = context.l10n.meshRemoteDeviceOffline;
         } else if (_warning == context.l10n.meshRemoteDeviceOffline) {
@@ -648,7 +655,7 @@ class _MeshTouchpadPageState extends ConsumerState<MeshTouchpadPage>
     _generation += 1;
     setState(() {
       _activeNodeId = target.nodeId;
-      _transport = '';
+      _transport = target.transport ?? '';
       _warning = null;
       _leftBtnDown = false;
       _rightBtnDown = false;
