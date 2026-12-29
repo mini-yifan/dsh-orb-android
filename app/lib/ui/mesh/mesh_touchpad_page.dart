@@ -511,9 +511,10 @@ class _MeshTouchpadPageState extends ConsumerState<MeshTouchpadPage>
         _appBtnCorner == _QuickAppCorner.bottomRight;
     final minTop = sameSide && isTopCorner ? edgePad + _orbSize + gap : edgePad;
     final rawMax = math.max(edgePad, height - _orbSize - edgePad);
-    final maxTop = sameSide && isBottomCorner
-        ? math.max(minTop, rawMax - _orbSize - gap)
-        : rawMax;
+    final maxTop = math.max(
+      minTop,
+      sameSide && isBottomCorner ? rawMax - _orbSize - gap : rawMax,
+    );
     return (minTop, maxTop);
   }
 
@@ -1591,10 +1592,8 @@ class _MeshTouchpadPageState extends ConsumerState<MeshTouchpadPage>
                     padding: EdgeInsets.fromLTRB(16, 4, 16, keyboardOpen ? 6 : 12),
                     child: Column(
                       children: [
-                        if (!keyboardOpen) ...[
-                          _buildShortcutStrip(l10n, theme, scheme),
-                          const SizedBox(height: 12),
-                        ],
+                        _buildShortcutStrip(l10n, theme, scheme),
+                        SizedBox(height: keyboardOpen ? 8 : 12),
                         Expanded(child: _buildTouchpadUnit(l10n, theme, scheme)),
                       ],
                     ),
@@ -2450,32 +2449,33 @@ class _MeshTouchpadPageState extends ConsumerState<MeshTouchpadPage>
                                   ),
                                 ),
                               ),
-                            AnimatedOpacity(
-                              duration: const Duration(milliseconds: 280),
-                              opacity: _padHintDismissed ? 0.0 : 0.7,
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 28),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      AppIcons.phoneControl,
-                                      size: 28,
-                                      color: scheme.onSurfaceVariant.withValues(alpha: 0.45),
-                                    ),
-                                    const SizedBox(height: 10),
-                                    Text(
-                                      l10n.meshRemotePadHint,
-                                      textAlign: TextAlign.center,
-                                      style: theme.textTheme.bodySmall?.copyWith(
-                                        color: scheme.onSurfaceVariant.withValues(alpha: 0.75),
-                                        height: 1.45,
+                            if (constraints.maxHeight >= 110)
+                              AnimatedOpacity(
+                                duration: const Duration(milliseconds: 280),
+                                opacity: _padHintDismissed ? 0.0 : 0.7,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 28),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        AppIcons.phoneControl,
+                                        size: 28,
+                                        color: scheme.onSurfaceVariant.withValues(alpha: 0.45),
                                       ),
-                                    ),
-                                  ],
+                                      const SizedBox(height: 10),
+                                      Text(
+                                        l10n.meshRemotePadHint,
+                                        textAlign: TextAlign.center,
+                                        style: theme.textTheme.bodySmall?.copyWith(
+                                          color: scheme.onSurfaceVariant.withValues(alpha: 0.75),
+                                          height: 1.45,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
-                            ),
                           ],
                         ),
                       ),

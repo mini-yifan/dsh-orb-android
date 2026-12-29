@@ -1,4 +1,8 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:dsh_app/state/mesh_state.dart';
+import 'package:dsh_client/dsh_client.dart' show DshConnection;
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -251,6 +255,49 @@ void main() {
       });
       expect(denied.failed, isTrue);
       expect(denied.errorCode, 'ANDROID_STORAGE_PERMISSION_DENIED');
+    });
+  });
+
+  group('MeshApi.nodes', () {
+    test('parses items wrapper, nodes wrapper, and bare array', () async {
+      Object? payload = {
+        'items': [
+          {'nodeId': 'mac-1', 'name': 'Mac2', 'platform': 'darwin', 'online': true, 'self': false},
+          {'nodeId': 'phone-1', 'name': 'Phone', 'platform': 'android', 'online': true, 'self': true},
+        ],
+      };
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(server.close);
+      server.listen((req) {
+        req.response
+          ..statusCode = HttpStatus.ok
+          ..headers.contentType = ContentType.json
+          ..write(jsonEncode(payload))
+          ..close();
+      });
+
+      final api = MeshApi(DshConnection(Uri.parse('http://127.0.0.1:${server.port}')));
+
+      final fromItems = await api.nodes();
+      expect(fromItems.map((n) => n.nodeId), ['mac-1', 'phone-1']);
+      expect(fromItems.first.supportsRemoteTouchpad, isTrue);
+      expect(fromItems.last.supportsRemoteTouchpad, isFalse);
+
+      payload = {
+        'nodes': [
+          {'nodeId': 'win-1', 'name': 'PC', 'platform': 'win32', 'online': true, 'self': false},
+        ],
+      };
+      final fromNodes = await api.nodes();
+      expect(fromNodes.map((n) => n.nodeId), ['win-1']);
+      expect(fromNodes.single.supportsRemoteTouchpad, isTrue);
+
+      payload = [
+        {'nodeId': 'mac-2', 'name': 'MacBook', 'platform': 'darwin', 'online': true, 'self': false},
+      ];
+      final fromList = await api.nodes();
+      expect(fromList.map((n) => n.nodeId), ['mac-2']);
+      expect(fromList.single.supportsRemoteTouchpad, isTrue);
     });
   });
 }

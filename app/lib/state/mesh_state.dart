@@ -466,7 +466,11 @@ class MeshApi {
 
   Future<List<MeshNode>> nodes() async {
     final decoded = await _getAny('/nodes');
-    final list = decoded is List ? decoded : (decoded is Map ? _list(decoded['nodes']) : const <Object?>[]);
+    final list = decoded is List
+        ? decoded
+        : (decoded is Map
+              ? _list(decoded['items'] ?? decoded['nodes'])
+              : const <Object?>[]);
     return [for (final item in list) MeshNode.fromJson(item)];
   }
 

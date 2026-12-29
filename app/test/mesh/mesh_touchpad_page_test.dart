@@ -729,4 +729,44 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
   });
+
+  testWidgets('keeps shortcut strip visible and tappable when soft keyboard is open', (tester) async {
+    usePhoneView(tester);
+    final api = _RecordingMeshApi([macPeer]);
+    await tester.pumpWidget(
+      testApp(
+        Builder(
+          builder: (context) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              viewInsets: const EdgeInsets.only(bottom: 320),
+            ),
+            child: const MeshTouchpadPage(
+              initialNodeId: 'mac-1',
+              initialPeers: [macPeer],
+            ),
+          ),
+        ),
+        overrides: [meshApiProvider.overrideWithValue(api)],
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Esc'), findsOneWidget);
+    expect(find.text('撤销'), findsOneWidget);
+    expect(find.text('切窗'), findsOneWidget);
+    expect(find.byKey(const ValueKey('touchpad_more_shortcuts')), findsOneWidget);
+    expect(find.byKey(const ValueKey('touchpad_text_input')), findsOneWidget);
+
+    await tester.tap(find.text('撤销'));
+    await tester.pump();
+    expect(
+      api.sent.any((e) => e.$1 == 'mac-1' && e.$2.any((ev) => ev['type'] == 'key' && '${ev['keys']}' == '[cmd, z]')),
+      isTrue,
+    );
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
 }
