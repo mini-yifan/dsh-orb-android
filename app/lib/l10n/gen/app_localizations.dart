@@ -25494,6 +25494,18 @@ abstract class L10n {
   /// **'dsh-orb互联'**
   String get meshTitle;
 
+  /// No description provided for @meshShortLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'互联'**
+  String get meshShortLabel;
+
+  /// No description provided for @searchKwMesh.
+  ///
+  /// In zh, this message translates to:
+  /// **'互联,多设备,跨设备,配对,触控板,远程控制,文件互传,隔空投送,超级记忆,mesh,dsh-orb'**
+  String get searchKwMesh;
+
   /// No description provided for @meshSubtitle.
   ///
   /// In zh, this message translates to:

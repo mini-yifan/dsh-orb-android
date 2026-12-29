@@ -8044,6 +8044,8 @@
     }
   },
   "meshTitle": "dsh-orb互联",
+  "meshShortLabel": "互联",
+  "searchKwMesh": "互联,多设备,跨设备,配对,触控板,远程控制,文件互传,隔空投送,超级记忆,mesh,dsh-orb",
   "meshSubtitle": "手机加入多设备互联",
   "meshIntro": "加入后可以在这台手机上查看、输入和停止其他设备的会话，也能让其他设备连接这台手机。",
   "meshEngineOff": "本机引擎未运行。",

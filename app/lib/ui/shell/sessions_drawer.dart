@@ -31,7 +31,6 @@ import '../common/empty_view.dart';
 import '../common/pressable.dart';
 import '../common/smooth_size.dart';
 import '../common/read_list_status.dart';
-import '../common/status_dot.dart';
 import '../engine/engine_status.dart';
 import '../onboarding/local_install.dart';
 import '../safe_mode/engine_failure_card.dart';
@@ -909,115 +908,60 @@ class IdentityBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final theme = Theme.of(context);
     final colors = DshColors.of(context);
-    final host = ref.watch(activeHostProvider);
     final name = l10n.commonThisPhone;
     final view = EngineStatusView.of(ref.watch(localRuntimeProvider));
     final statusLabel = view.label;
     const tint = 0;
+    final openLocal = onLocalDetails ?? onHost;
     return Padding(
-      // Same 10 / 20 grid as the rows above: the highlight's edge at 10, the
-      // avatar on the 20 text line, the last button's edge at 10. The host
-      // pill is as tall as the round keys beside it (44; taller only for
-      // large text).
+      // Same 10 / 20 grid as the rows above: the phone circle's edge at 10,
+      // the settings button's edge at 10, and every control 44dp tall.
       padding: const EdgeInsets.fromLTRB(10, 9, 10, 13),
       child: Row(
         children: [
-          Expanded(
-            child: Row(
-              key: const ValueKey('identity-host-controls'),
-              children: [
-                const SizedBox(width: 6),
-                IconButton(
-                  key: const ValueKey('identity-host-details'),
-                  tooltip: l10n.phoneEngineTitle,
-                  onPressed: onLocalDetails,
-                  padding: const EdgeInsets.all(4),
-                  constraints: const BoxConstraints.tightFor(width: keySize, height: keySize),
-                  style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-                  icon: DecoratedBox(
-                    decoration: ShapeDecoration(color: colors.identity[tint], shape: const CircleBorder()),
-                    child: SizedBox.square(
-                      dimension: 36,
-                      child: Icon(AppIcons.thisPhone, size: 19, color: colors.onIdentity[tint]),
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: Semantics(
-                    button: true,
-                    label: l10n.shellCurrentHostLabel(name, statusLabel),
-                    onTap: onHost,
-                    excludeSemantics: true,
+          KeyedSubtree(
+            key: const ValueKey('identity-host-controls'),
+            child: Tooltip(
+              message: l10n.phoneEngineTitle,
+              child: Semantics(
+                button: true,
+                label: l10n.shellCurrentHostLabel(name, statusLabel),
+                onTap: openLocal,
+                excludeSemantics: true,
+                child: SizedBox.square(
+                  dimension: keySize,
+                  child: Material(
+                    color: colors.identity[tint],
+                    shape: const CircleBorder(),
+                    clipBehavior: Clip.antiAlias,
                     child: InkWell(
-                      key: const ValueKey('identity-host-switcher'),
-                      onTap: onHost,
-                      customBorder: Squircle.border(AppShape.md),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: IdentityBar.keySize),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          child: Row(
-                            children: [
-                              Flexible(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      name,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: theme.textTheme.titleSmall,
-                                    ),
-                                    Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        StatusDot(tone: view.tone, size: 6),
-                                        const SizedBox(width: 6),
-                                        Flexible(
-                                          child: AnimatedSwitcher(
-                                            duration: AppMotion.of(context, AppMotion.quick),
-                                            layoutBuilder: (current, previous) => Stack(
-                                              alignment: Alignment.centerLeft,
-                                              children: [...previous, ?current],
-                                            ),
-                                            child: Text(
-                                              statusLabel,
-                                              key: ValueKey(statusLabel),
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: AppType.tabular(
-                                                theme.textTheme.bodySmall!.copyWith(color: colors.textTertiary),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 4),
-                              Icon(AppIcons.dropdown, size: 18, color: colors.textTertiary),
-                            ],
-                          ),
-                        ),
+                      key: const ValueKey('identity-host-details'),
+                      onTap: openLocal,
+                      customBorder: const CircleBorder(),
+                      child: Center(
+                        child: Icon(AppIcons.thisPhone, size: 20, color: colors.onIdentity[tint]),
                       ),
                     ),
                   ),
                 ),
-              ],
+              ),
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 10),
           _RoundButton(icon: AppIcons.allFeatures, tooltip: l10n.hubSettingsAllFeatures, onTap: onFeatures),
           if (onMesh case final openMesh?) ...[
-            const SizedBox(width: 8),
-            _RoundButton(icon: AppIcons.link, tooltip: l10n.meshTitle, onTap: openMesh),
-          ],
-          const SizedBox(width: 8),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _MeshCapsuleButton(
+                label: l10n.meshShortLabel,
+                tooltip: l10n.meshTitle,
+                onTap: openMesh,
+              ),
+            ),
+          ] else
+            const Spacer(),
+          const SizedBox(width: 10),
           _RoundButton(
             icon: AppIcons.settings,
             tooltip: l10n.commonSettings,
@@ -1025,6 +969,61 @@ class IdentityBar extends ConsumerWidget {
             onLongPress: onSettingsHold,
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// 44dp elongated pill-glass button for the drawer's Interconnect entry.
+class _MeshCapsuleButton extends StatelessWidget {
+  const _MeshCapsuleButton({required this.label, required this.tooltip, required this.onTap});
+
+  final String label;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final fg = theme.colorScheme.onSurface;
+    return Tooltip(
+      message: tooltip,
+      child: Semantics(
+        button: true,
+        label: tooltip,
+        onTap: onTap,
+        excludeSemantics: true,
+        child: SizedBox(
+          height: IdentityBar.keySize,
+          child: GlassSurface(
+            tier: GlassTier.pill,
+            stadium: true,
+            onTap: onTap,
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(AppIcons.link, size: 20, color: fg),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: fg,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

@@ -92,6 +92,7 @@ enum SettingsPageId {
   privacy,
   sharedLinks,
   engine,
+  mesh,
   remote,
   engineParams,
   subagent,
@@ -608,6 +609,14 @@ final _pages = <SettingsPageMeta>[
     keywords: (l) => l.searchKwEngine,
     freq: Freq.medium,
     links: const ['engine'],
+  ),
+  SettingsPageMeta(
+    SettingsPageId.mesh,
+    title: (l) => l.meshTitle,
+    group: _hosts,
+    keywords: (l) => l.searchKwMesh,
+    freq: Freq.high,
+    links: const ['mesh'],
   ),
   SettingsPageMeta(
     SettingsPageId.remote,

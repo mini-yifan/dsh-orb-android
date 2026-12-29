@@ -13724,6 +13724,12 @@ class L10nZh extends L10n {
   String get meshTitle => 'dsh-orb互联';
 
   @override
+  String get meshShortLabel => '互联';
+
+  @override
+  String get searchKwMesh => '互联,多设备,跨设备,配对,触控板,远程控制,文件互传,隔空投送,超级记忆,mesh,dsh-orb';
+
+  @override
   String get meshSubtitle => '手机加入多设备互联';
 
   @override

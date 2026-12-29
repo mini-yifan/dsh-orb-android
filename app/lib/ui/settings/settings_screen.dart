@@ -35,6 +35,7 @@ import '../engine_settings/web_search_page.dart';
 import 'media_settings_page.dart';
 import '../features/feature_format.dart' show permissionName;
 import '../features/permission_page.dart';
+import '../mesh/mesh_page.dart';
 import '../onboarding/api_key_page.dart' show maskApiKey;
 import '../pets/pet_settings_page.dart';
 import '../phone/phone_control_screen.dart';
@@ -283,6 +284,12 @@ class SettingsScreen extends ConsumerWidget {
               spot: SettingsIndex.entry(SettingsPageId.engine),
               value: StatusChip(tone: engine.tone, label: engine.label),
               onTap: () => _push(context, const EngineScreen()),
+            ),
+            SettingsTile(
+              icon: AppIcons.link,
+              tint: SettingsHues.hosts,
+              spot: SettingsIndex.entry(SettingsPageId.mesh),
+              onTap: () => _push(context, const MeshPage()),
             ),
             SettingsTile(
               icon: AppIcons.configure,

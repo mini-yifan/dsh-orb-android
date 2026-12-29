@@ -14492,6 +14492,12 @@ class L10nEn extends L10n {
   String get meshTitle => 'dsh-orb互联';
 
   @override
+  String get meshShortLabel => 'Mesh';
+
+  @override
+  String get searchKwMesh => 'mesh,interconnect,multi-device,pair,touchpad,remote control,drop,file transfer,memory';
+
+  @override
   String get meshSubtitle => 'Join this phone to multiple devices';
 
   @override

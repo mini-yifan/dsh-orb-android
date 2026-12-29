@@ -5,6 +5,7 @@
 //
 //   flutter test test/drawer/drawer_geometry_test.dart
 
+import 'package:dsh_app/l10n/l10n.dart' show appL10n;
 import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/state/drawer_view_state.dart';
 import 'package:dsh_app/state/session_attention_state.dart';
@@ -225,31 +226,33 @@ void main() {
   });
 
   group('identity bar', () {
-    testWidgets('全部功能, 互联, and 设置: equal keys, 8 apart, as tall as the host pill, 10 from the edge', (tester) async {
+    testWidgets('phone circle, 全部功能, elongated 互联 capsule, and 设置: 44 tall, 10 apart, 10 from edges', (tester) async {
       await _pump(tester);
       final drawer = _rect(tester, find.byType(SessionsDrawer));
       final bar = find.byType(IdentityBar);
-      // The three glass circles, left to right; their icons say which is which.
       Rect key(IconData icon) =>
           _rect(tester, find.ancestor(of: find.byIcon(icon), matching: find.byType(GlassSurface)).first);
       final features = key(AppIcons.allFeatures);
       final mesh = key(AppIcons.link);
       final settings = key(AppIcons.settings);
-      final pill = _rect(
+      final phone = _rect(
         tester,
         find.descendant(of: bar, matching: find.byKey(const ValueKey('identity-host-controls'))),
       );
-      expect(features.size, mesh.size);
+      expect(phone.width, _near(44));
+      expect(phone.height, _near(44));
       expect(features.size, settings.size);
       expect(features.width, _near(44));
       expect(features.height, _near(44));
-      expect(mesh.left - features.right, _near(8));
-      expect(settings.left - mesh.right, _near(8));
-      expect(features.left - pill.right, _near(8));
+      expect(mesh.height, _near(44));
+      expect(mesh.width, greaterThan(44));
+      expect(find.descendant(of: bar, matching: find.text(appL10n.meshShortLabel)), findsOneWidget);
+      expect(phone.left - drawer.left, _near(10));
+      expect(features.left - phone.right, _near(10));
+      expect(mesh.left - features.right, _near(10));
+      expect(settings.left - mesh.right, _near(10));
       expect(drawer.right - settings.right, _near(10));
-      expect(pill.left - drawer.left, _near(10));
-      expect(pill.height, _near(features.height));
-      expect(pill.center.dy, _near(features.center.dy));
+      expect(phone.center.dy, _near(features.center.dy));
       expect(mesh.center.dy, _near(features.center.dy));
       expect(settings.center.dy, _near(features.center.dy));
     });
