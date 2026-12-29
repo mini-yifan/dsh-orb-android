@@ -851,5 +851,35 @@
         "type": "int"
       }
     }
-  }
+  },
+  "pluginsPhoneSkillNotCarried": "已导入文件；手机技能不会随分享生效，要在这台手机上重新学",
+  "pluginsFailedNotificationsOff": "「出错提醒」通知已关闭",
+  "pluginsBackgroundNoFailedAlerts": "后台运行时，任务出错不会提醒",
+  "pluginsSendTestNotification": "发送测试通知",
+  "pluginsSendTestNotificationSubtitle": "验证声音、横幅和锁屏提醒是否正常",
+  "pluginsSendTestAction": "测试",
+  "pluginsTestNotificationTitle": "测试通知",
+  "pluginsTestNotificationBody": "通知、声音与横幅已正常工作",
+  "pluginsTestNotificationPublic": "DSH 通知测试",
+  "pluginsTestNotificationSent": "已发送测试通知",
+  "pluginsTestNotificationBlocked": "系统通知未开启，无法显示测试通知",
+  "pluginsWorkshopSection": "创意工坊作品",
+  "pluginsWorkshopCount": "{count} 件工坊作品",
+  "@pluginsWorkshopCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pluginsWorkshopNotFound": "工坊目录中未找到",
+  "pluginsWorkshopUnavailable": "当前无法从工坊安装",
+  "pluginsWorkshopNeedHostForPlugins": "需要连接可安装插件的主机",
+  "pluginsWorkshopShareTitle": "分享桌搭",
+  "pluginsWorkshopShareDefaultName": "我的桌搭",
+  "pluginsWorkshopShareNameHint": "合集名称（选填）",
+  "pluginsWorkshopKindPet": "像素宠物",
+  "pluginsWorkshopKindCompanion": "伙伴",
+  "pluginsWorkshopKindTheme": "主题包",
+  "pluginsWorkshopInstallFailed": "没能从工坊安装"
 }

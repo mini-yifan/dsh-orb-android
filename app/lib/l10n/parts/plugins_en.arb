@@ -376,5 +376,35 @@
         "type": "int"
       }
     }
-  }
+  },
+  "pluginsPhoneSkillNotCarried": "Files imported. Phone skills don’t carry over; this phone has to learn it again",
+  "pluginsFailedNotificationsOff": "“Turn failed” notifications are off",
+  "pluginsBackgroundNoFailedAlerts": "No error alerts while in the background",
+  "pluginsSendTestNotification": "Send test notification",
+  "pluginsSendTestNotificationSubtitle": "Check sound, banners, and lock screen alerts",
+  "pluginsSendTestAction": "Send",
+  "pluginsTestNotificationTitle": "Test notification",
+  "pluginsTestNotificationBody": "Notifications, sound, and banners are working",
+  "pluginsTestNotificationPublic": "DSH notification test",
+  "pluginsTestNotificationSent": "Test notification sent",
+  "pluginsTestNotificationBlocked": "System notifications are off — couldn’t show the test notification",
+  "pluginsWorkshopSection": "Workshop items",
+  "pluginsWorkshopCount": "{count, plural, =1{1 workshop item} other{{count} workshop items}}",
+  "@pluginsWorkshopCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pluginsWorkshopNotFound": "Not found in Workshop",
+  "pluginsWorkshopUnavailable": "Not available from Workshop",
+  "pluginsWorkshopNeedHostForPlugins": "Connect a host that can install plugins",
+  "pluginsWorkshopShareTitle": "Share setup",
+  "pluginsWorkshopShareDefaultName": "My setup",
+  "pluginsWorkshopShareNameHint": "Setup name (optional)",
+  "pluginsWorkshopKindPet": "Pixel pet",
+  "pluginsWorkshopKindCompanion": "Companion",
+  "pluginsWorkshopKindTheme": "Theme",
+  "pluginsWorkshopInstallFailed": "Couldn’t install from Workshop"
 }

@@ -22650,6 +22650,168 @@ abstract class L10n {
   /// **'在「设置」→「DSH Orb」里打开「实时活动」'**
   String get liveIosBlockedText;
 
+  /// No description provided for @liveFocusChipThinking.
+  ///
+  /// In zh, this message translates to:
+  /// **'思考中'**
+  String get liveFocusChipThinking;
+
+  /// No description provided for @liveFocusChipWorking.
+  ///
+  /// In zh, this message translates to:
+  /// **'干活中'**
+  String get liveFocusChipWorking;
+
+  /// No description provided for @liveFocusChipJuggling.
+  ///
+  /// In zh, this message translates to:
+  /// **'协作中'**
+  String get liveFocusChipJuggling;
+
+  /// No description provided for @liveFocusChipSweeping.
+  ///
+  /// In zh, this message translates to:
+  /// **'整理中'**
+  String get liveFocusChipSweeping;
+
+  /// No description provided for @liveFocusChipApproval.
+  ///
+  /// In zh, this message translates to:
+  /// **'待确认'**
+  String get liveFocusChipApproval;
+
+  /// No description provided for @liveFocusChipQuestion.
+  ///
+  /// In zh, this message translates to:
+  /// **'待回答'**
+  String get liveFocusChipQuestion;
+
+  /// No description provided for @liveFocusChipDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'完成'**
+  String get liveFocusChipDone;
+
+  /// No description provided for @liveFocusChipFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'出错'**
+  String get liveFocusChipFailed;
+
+  /// No description provided for @liveApprove.
+  ///
+  /// In zh, this message translates to:
+  /// **'允许'**
+  String get liveApprove;
+
+  /// No description provided for @liveDecline.
+  ///
+  /// In zh, this message translates to:
+  /// **'拒绝'**
+  String get liveDecline;
+
+  /// No description provided for @liveBlockedTextXiaomi.
+  ///
+  /// In zh, this message translates to:
+  /// **'请在系统设置为 DSH Go 开启「实时活动」或「焦点通知」（超级岛）。'**
+  String get liveBlockedTextXiaomi;
+
+  /// No description provided for @liveBlockedTextOppo.
+  ///
+  /// In zh, this message translates to:
+  /// **'请在系统设置为 DSH Go 开启「流体云」（实时活动）。'**
+  String get liveBlockedTextOppo;
+
+  /// No description provided for @liveBlockedTextHonor.
+  ///
+  /// In zh, this message translates to:
+  /// **'请在系统设置为 DSH Go 开启「灵动胶囊」（实时活动）。'**
+  String get liveBlockedTextHonor;
+
+  /// No description provided for @liveBlockedTextSamsung.
+  ///
+  /// In zh, this message translates to:
+  /// **'请在系统设置为 DSH Go 开启「实时通知」（Now Bar）。'**
+  String get liveBlockedTextSamsung;
+
+  /// No description provided for @liveChannelBlockedTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'实时活动通知渠道已关闭或静默'**
+  String get liveChannelBlockedTitle;
+
+  /// No description provided for @liveChannelBlockedText.
+  ///
+  /// In zh, this message translates to:
+  /// **'请到系统通知设置开启「实时活动」渠道，并将重要性设为默认及以上。'**
+  String get liveChannelBlockedText;
+
+  /// No description provided for @liveFocusBlockedTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'HyperOS 焦点通知未开启'**
+  String get liveFocusBlockedTitle;
+
+  /// No description provided for @liveFocusBlockedText.
+  ///
+  /// In zh, this message translates to:
+  /// **'请在系统通知设置为 DSH Go 开启「焦点通知」或「超级岛」权限。'**
+  String get liveFocusBlockedText;
+
+  /// No description provided for @liveDiagBackendAndroid16.
+  ///
+  /// In zh, this message translates to:
+  /// **'Android 16 Live Updates'**
+  String get liveDiagBackendAndroid16;
+
+  /// No description provided for @liveDiagBackendFocus.
+  ///
+  /// In zh, this message translates to:
+  /// **'HyperOS 焦点通知'**
+  String get liveDiagBackendFocus;
+
+  /// No description provided for @liveDiagBackendBoth.
+  ///
+  /// In zh, this message translates to:
+  /// **'Android 16 Live Updates + HyperOS 焦点通知'**
+  String get liveDiagBackendBoth;
+
+  /// No description provided for @liveDiagBackendIos.
+  ///
+  /// In zh, this message translates to:
+  /// **'ActivityKit 灵动岛'**
+  String get liveDiagBackendIos;
+
+  /// No description provided for @liveDiagBackendNone.
+  ///
+  /// In zh, this message translates to:
+  /// **'未检测到系统实时活动通道'**
+  String get liveDiagBackendNone;
+
+  /// No description provided for @liveDiagAllowed.
+  ///
+  /// In zh, this message translates to:
+  /// **'已就绪'**
+  String get liveDiagAllowed;
+
+  /// No description provided for @liveDiagChannelMuted.
+  ///
+  /// In zh, this message translates to:
+  /// **'渠道已关闭或静默'**
+  String get liveDiagChannelMuted;
+
+  /// No description provided for @liveDiagPermissionOff.
+  ///
+  /// In zh, this message translates to:
+  /// **'权限未开'**
+  String get liveDiagPermissionOff;
+
+  /// No description provided for @liveDiagFocusOff.
+  ///
+  /// In zh, this message translates to:
+  /// **'焦点通知未开'**
+  String get liveDiagFocusOff;
+
   /// No description provided for @localeTitle.
   ///
   /// In zh, this message translates to:
@@ -33918,6 +34080,144 @@ abstract class L10n {
   /// **'请在这台主机上查看引擎日志。'**
   String get pluginsLoadRemoteLogs;
 
+  /// No description provided for @pluginsPhoneSkillNotCarried.
+  ///
+  /// In zh, this message translates to:
+  /// **'已导入文件；手机技能不会随分享生效，要在这台手机上重新学'**
+  String get pluginsPhoneSkillNotCarried;
+
+  /// No description provided for @pluginsFailedNotificationsOff.
+  ///
+  /// In zh, this message translates to:
+  /// **'「出错提醒」通知已关闭'**
+  String get pluginsFailedNotificationsOff;
+
+  /// No description provided for @pluginsBackgroundNoFailedAlerts.
+  ///
+  /// In zh, this message translates to:
+  /// **'后台运行时，任务出错不会提醒'**
+  String get pluginsBackgroundNoFailedAlerts;
+
+  /// No description provided for @pluginsSendTestNotification.
+  ///
+  /// In zh, this message translates to:
+  /// **'发送测试通知'**
+  String get pluginsSendTestNotification;
+
+  /// No description provided for @pluginsSendTestNotificationSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'验证声音、横幅和锁屏提醒是否正常'**
+  String get pluginsSendTestNotificationSubtitle;
+
+  /// No description provided for @pluginsSendTestAction.
+  ///
+  /// In zh, this message translates to:
+  /// **'测试'**
+  String get pluginsSendTestAction;
+
+  /// No description provided for @pluginsTestNotificationTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'测试通知'**
+  String get pluginsTestNotificationTitle;
+
+  /// No description provided for @pluginsTestNotificationBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'通知、声音与横幅已正常工作'**
+  String get pluginsTestNotificationBody;
+
+  /// No description provided for @pluginsTestNotificationPublic.
+  ///
+  /// In zh, this message translates to:
+  /// **'DSH 通知测试'**
+  String get pluginsTestNotificationPublic;
+
+  /// No description provided for @pluginsTestNotificationSent.
+  ///
+  /// In zh, this message translates to:
+  /// **'已发送测试通知'**
+  String get pluginsTestNotificationSent;
+
+  /// No description provided for @pluginsTestNotificationBlocked.
+  ///
+  /// In zh, this message translates to:
+  /// **'系统通知未开启，无法显示测试通知'**
+  String get pluginsTestNotificationBlocked;
+
+  /// No description provided for @pluginsWorkshopSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'创意工坊作品'**
+  String get pluginsWorkshopSection;
+
+  /// No description provided for @pluginsWorkshopCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 件工坊作品'**
+  String pluginsWorkshopCount(int count);
+
+  /// No description provided for @pluginsWorkshopNotFound.
+  ///
+  /// In zh, this message translates to:
+  /// **'工坊目录中未找到'**
+  String get pluginsWorkshopNotFound;
+
+  /// No description provided for @pluginsWorkshopUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前无法从工坊安装'**
+  String get pluginsWorkshopUnavailable;
+
+  /// No description provided for @pluginsWorkshopNeedHostForPlugins.
+  ///
+  /// In zh, this message translates to:
+  /// **'需要连接可安装插件的主机'**
+  String get pluginsWorkshopNeedHostForPlugins;
+
+  /// No description provided for @pluginsWorkshopShareTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'分享桌搭'**
+  String get pluginsWorkshopShareTitle;
+
+  /// No description provided for @pluginsWorkshopShareDefaultName.
+  ///
+  /// In zh, this message translates to:
+  /// **'我的桌搭'**
+  String get pluginsWorkshopShareDefaultName;
+
+  /// No description provided for @pluginsWorkshopShareNameHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'合集名称（选填）'**
+  String get pluginsWorkshopShareNameHint;
+
+  /// No description provided for @pluginsWorkshopKindPet.
+  ///
+  /// In zh, this message translates to:
+  /// **'像素宠物'**
+  String get pluginsWorkshopKindPet;
+
+  /// No description provided for @pluginsWorkshopKindCompanion.
+  ///
+  /// In zh, this message translates to:
+  /// **'伙伴'**
+  String get pluginsWorkshopKindCompanion;
+
+  /// No description provided for @pluginsWorkshopKindTheme.
+  ///
+  /// In zh, this message translates to:
+  /// **'主题包'**
+  String get pluginsWorkshopKindTheme;
+
+  /// No description provided for @pluginsWorkshopInstallFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'没能从工坊安装'**
+  String get pluginsWorkshopInstallFailed;
+
   /// No description provided for @plugslotsSurfaceComposerTools.
   ///
   /// In zh, this message translates to:
@@ -39119,6 +39419,48 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'左滑,快捷入口,手势,滑动,目录,自定义目录,快捷,常用入口'**
   String get searchKwQuickPanel;
+
+  /// No description provided for @searchKwPetFade.
+  ///
+  /// In zh, this message translates to:
+  /// **'变淡,渐隐,透明,一直清晰'**
+  String get searchKwPetFade;
+
+  /// No description provided for @searchKwMotionDetails.
+  ///
+  /// In zh, this message translates to:
+  /// **'动效细节,渐进模糊,扫光,乱序,工具栏'**
+  String get searchKwMotionDetails;
+
+  /// No description provided for @searchKwWorkspaceShare.
+  ///
+  /// In zh, this message translates to:
+  /// **'工作区共享,SAF,文件夹,MT管理器,目录共享,外部访问,workspace'**
+  String get searchKwWorkspaceShare;
+
+  /// No description provided for @searchKwRootMaintenance.
+  ///
+  /// In zh, this message translates to:
+  /// **'根目录,维护模式,rootfs,修库,libc,SAF,抢修,锁定启动'**
+  String get searchKwRootMaintenance;
+
+  /// No description provided for @searchKwOpenDocumentsUi.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件管理器,挂载,SAF,Material Files,MT管理器,查看目录'**
+  String get searchKwOpenDocumentsUi;
+
+  /// No description provided for @searchNeedsSlimShown.
+  ///
+  /// In zh, this message translates to:
+  /// **'已在精简模式里收起'**
+  String get searchNeedsSlimShown;
+
+  /// No description provided for @searchKwSlimMode.
+  ///
+  /// In zh, this message translates to:
+  /// **'精简,简洁,收起,隐藏,功能太多,臃肿,伙伴,小屋,酒馆,桌宠,宠物,鲸屿,社区,论坛'**
+  String get searchKwSlimMode;
 
   /// No description provided for @selfUpdateTransport.
   ///

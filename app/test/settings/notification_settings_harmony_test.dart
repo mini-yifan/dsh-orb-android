@@ -22,13 +22,13 @@ class _Unsupported extends FakeNotifyChannel {
   _Unsupported({super.system});
 
   @override
-  Future<LiveSystemStatus> liveStatus() async => const LiveSystemStatus();
+  Future<LiveSystemStatus> liveStatus({bool fresh = false}) async => const LiveSystemStatus();
 }
 
 /// What NotifyPlugin.ets reports: no live card, a plain notification instead.
 class _Ordinary extends FakeNotifyChannel {
   @override
-  Future<LiveSystemStatus> liveStatus() async =>
+  Future<LiveSystemStatus> liveStatus({bool fresh = false}) async =>
       const LiveSystemStatus(settings: true, ordinaryFallback: true, ordinaryAllowed: true, backend: 'ordinary');
 }
 
@@ -39,7 +39,7 @@ class _SlotOff extends FakeNotifyChannel {
   bool allowed = false;
 
   @override
-  Future<LiveSystemStatus> liveStatus() async =>
+  Future<LiveSystemStatus> liveStatus({bool fresh = false}) async =>
       LiveSystemStatus(settings: true, ordinaryFallback: true, ordinaryAllowed: allowed, backend: 'ordinary');
 
   @override
@@ -52,13 +52,13 @@ class _SlotOff extends FakeNotifyChannel {
 /// The native side is there and the read threw.
 class _ReadFailed extends FakeNotifyChannel {
   @override
-  Future<LiveSystemStatus> liveStatus() async => const LiveSystemStatus(readFailed: true);
+  Future<LiveSystemStatus> liveStatus({bool fresh = false}) async => const LiveSystemStatus(readFailed: true);
 }
 
 /// What Android's page does with a live activity the system holds back.
 class _AndroidBlocked extends FakeNotifyChannel {
   @override
-  Future<LiveSystemStatus> liveStatus() async => const LiveSystemStatus(supported: true, settings: true);
+  Future<LiveSystemStatus> liveStatus({bool fresh = false}) async => const LiveSystemStatus(supported: true, settings: true);
 }
 
 /// Notifications off; the system's panel either turns them on or won't open.

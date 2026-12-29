@@ -12,6 +12,8 @@ import io.github.muntashirakon.adb.AdbStream
 interface PrivilegedChannel {
     /** Slots this live link carries ([backgroundRequestLimit]); 0 once it is closed. No IPC here. */
     val backgroundLimit: Int
+    /** Positive evidence that this peer released its owned resources (e.g. process exited). */
+    val resourcesGone: Boolean get() = false
     fun execute(request: Bundle): Bundle = execute(request) {}
     /** Actual admission commits the original resource pin before any transport write. */
     fun execute(request: Bundle, beforeSend: () -> Unit): Bundle

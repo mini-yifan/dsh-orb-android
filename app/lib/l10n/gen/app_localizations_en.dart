@@ -12908,6 +12908,90 @@ class L10nEn extends L10n {
   String get liveIosBlockedText => 'Turn on Live Activities in Settings → DSH Orb';
 
   @override
+  String get liveFocusChipThinking => 'Think';
+
+  @override
+  String get liveFocusChipWorking => 'Work';
+
+  @override
+  String get liveFocusChipJuggling => 'Help';
+
+  @override
+  String get liveFocusChipSweeping => 'Tidy';
+
+  @override
+  String get liveFocusChipApproval => 'Wait';
+
+  @override
+  String get liveFocusChipQuestion => 'Ask';
+
+  @override
+  String get liveFocusChipDone => 'Done';
+
+  @override
+  String get liveFocusChipFailed => 'Fail';
+
+  @override
+  String get liveApprove => 'Allow';
+
+  @override
+  String get liveDecline => 'Deny';
+
+  @override
+  String get liveBlockedTextXiaomi =>
+      'Enable Live Activities or Focus Notifications (Super Island) for DSH Go in system settings.';
+
+  @override
+  String get liveBlockedTextOppo => 'Enable Live Alerts (Fluid Cloud) for DSH Go in system settings.';
+
+  @override
+  String get liveBlockedTextHonor => 'Enable Magic Capsule (Live Activities) for DSH Go in system settings.';
+
+  @override
+  String get liveBlockedTextSamsung => 'Enable Live notifications (Now Bar) for DSH Go in system settings.';
+
+  @override
+  String get liveChannelBlockedTitle => 'Live activity channel is off or muted';
+
+  @override
+  String get liveChannelBlockedText =>
+      'Enable the “Live activity” channel in system notification settings and set importance to Default or higher.';
+
+  @override
+  String get liveFocusBlockedTitle => 'HyperOS Focus Notifications are off';
+
+  @override
+  String get liveFocusBlockedText =>
+      'Enable Focus Notifications or Super Island for DSH Go in system notification settings.';
+
+  @override
+  String get liveDiagBackendAndroid16 => 'Android 16 Live Updates';
+
+  @override
+  String get liveDiagBackendFocus => 'HyperOS Focus';
+
+  @override
+  String get liveDiagBackendBoth => 'Android 16 Live Updates + HyperOS Focus';
+
+  @override
+  String get liveDiagBackendIos => 'ActivityKit Dynamic Island';
+
+  @override
+  String get liveDiagBackendNone => 'No system live activity backend';
+
+  @override
+  String get liveDiagAllowed => 'Ready';
+
+  @override
+  String get liveDiagChannelMuted => 'Channel off or muted';
+
+  @override
+  String get liveDiagPermissionOff => 'Permission off';
+
+  @override
+  String get liveDiagFocusOff => 'Focus off';
+
+  @override
   String get localeTitle => 'Language';
 
   @override
@@ -19342,6 +19426,84 @@ class L10nEn extends L10n {
   String get pluginsLoadRemoteLogs => 'Check the engine logs on this host.';
 
   @override
+  String get pluginsPhoneSkillNotCarried =>
+      'Files imported. Phone skills don’t carry over; this phone has to learn it again';
+
+  @override
+  String get pluginsFailedNotificationsOff => '“Turn failed” notifications are off';
+
+  @override
+  String get pluginsBackgroundNoFailedAlerts => 'No error alerts while in the background';
+
+  @override
+  String get pluginsSendTestNotification => 'Send test notification';
+
+  @override
+  String get pluginsSendTestNotificationSubtitle => 'Check sound, banners, and lock screen alerts';
+
+  @override
+  String get pluginsSendTestAction => 'Send';
+
+  @override
+  String get pluginsTestNotificationTitle => 'Test notification';
+
+  @override
+  String get pluginsTestNotificationBody => 'Notifications, sound, and banners are working';
+
+  @override
+  String get pluginsTestNotificationPublic => 'DSH notification test';
+
+  @override
+  String get pluginsTestNotificationSent => 'Test notification sent';
+
+  @override
+  String get pluginsTestNotificationBlocked => 'System notifications are off — couldn’t show the test notification';
+
+  @override
+  String get pluginsWorkshopSection => 'Workshop items';
+
+  @override
+  String pluginsWorkshopCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count workshop items',
+      one: '1 workshop item',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pluginsWorkshopNotFound => 'Not found in Workshop';
+
+  @override
+  String get pluginsWorkshopUnavailable => 'Not available from Workshop';
+
+  @override
+  String get pluginsWorkshopNeedHostForPlugins => 'Connect a host that can install plugins';
+
+  @override
+  String get pluginsWorkshopShareTitle => 'Share setup';
+
+  @override
+  String get pluginsWorkshopShareDefaultName => 'My setup';
+
+  @override
+  String get pluginsWorkshopShareNameHint => 'Setup name (optional)';
+
+  @override
+  String get pluginsWorkshopKindPet => 'Pixel pet';
+
+  @override
+  String get pluginsWorkshopKindCompanion => 'Companion';
+
+  @override
+  String get pluginsWorkshopKindTheme => 'Theme';
+
+  @override
+  String get pluginsWorkshopInstallFailed => 'Couldn’t install from Workshop';
+
+  @override
   String get plugslotsSurfaceComposerTools => 'Plus panel tools';
 
   @override
@@ -22373,6 +22535,28 @@ class L10nEn extends L10n {
 
   @override
   String get searchKwQuickPanel => 'swipe,left swipe,shortcuts,gesture,quick panel,quick access';
+
+  @override
+  String get searchKwPetFade => 'fade,dim,transparent,always visible';
+
+  @override
+  String get searchKwMotionDetails => 'motion details,progressive blur,shimmer,scramble,toolbar';
+
+  @override
+  String get searchKwWorkspaceShare => 'workspace sharing,SAF,DocumentsProvider,folder,MT Manager,external access';
+
+  @override
+  String get searchKwRootMaintenance => 'rootfs,maintenance mode,repair,libc,SAF,lock startup,chroot';
+
+  @override
+  String get searchKwOpenDocumentsUi => 'file manager,mount,SAF,Material Files,MT Manager,DocumentsUI';
+
+  @override
+  String get searchNeedsSlimShown => 'Put away in Simple mode';
+
+  @override
+  String get searchKwSlimMode =>
+      'simple,simplify,hide,declutter,too many features,bloat,companion,room,tavern,pet,whale island,community,forum';
 
   @override
   String get selfUpdateTransport => 'Installation route';

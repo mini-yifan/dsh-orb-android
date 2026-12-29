@@ -12203,6 +12203,87 @@ class L10nZh extends L10n {
   String get liveIosBlockedText => '在「设置」→「DSH Orb」里打开「实时活动」';
 
   @override
+  String get liveFocusChipThinking => '思考中';
+
+  @override
+  String get liveFocusChipWorking => '干活中';
+
+  @override
+  String get liveFocusChipJuggling => '协作中';
+
+  @override
+  String get liveFocusChipSweeping => '整理中';
+
+  @override
+  String get liveFocusChipApproval => '待确认';
+
+  @override
+  String get liveFocusChipQuestion => '待回答';
+
+  @override
+  String get liveFocusChipDone => '完成';
+
+  @override
+  String get liveFocusChipFailed => '出错';
+
+  @override
+  String get liveApprove => '允许';
+
+  @override
+  String get liveDecline => '拒绝';
+
+  @override
+  String get liveBlockedTextXiaomi => '请在系统设置为 DSH Go 开启「实时活动」或「焦点通知」（超级岛）。';
+
+  @override
+  String get liveBlockedTextOppo => '请在系统设置为 DSH Go 开启「流体云」（实时活动）。';
+
+  @override
+  String get liveBlockedTextHonor => '请在系统设置为 DSH Go 开启「灵动胶囊」（实时活动）。';
+
+  @override
+  String get liveBlockedTextSamsung => '请在系统设置为 DSH Go 开启「实时通知」（Now Bar）。';
+
+  @override
+  String get liveChannelBlockedTitle => '实时活动通知渠道已关闭或静默';
+
+  @override
+  String get liveChannelBlockedText => '请到系统通知设置开启「实时活动」渠道，并将重要性设为默认及以上。';
+
+  @override
+  String get liveFocusBlockedTitle => 'HyperOS 焦点通知未开启';
+
+  @override
+  String get liveFocusBlockedText => '请在系统通知设置为 DSH Go 开启「焦点通知」或「超级岛」权限。';
+
+  @override
+  String get liveDiagBackendAndroid16 => 'Android 16 Live Updates';
+
+  @override
+  String get liveDiagBackendFocus => 'HyperOS 焦点通知';
+
+  @override
+  String get liveDiagBackendBoth => 'Android 16 Live Updates + HyperOS 焦点通知';
+
+  @override
+  String get liveDiagBackendIos => 'ActivityKit 灵动岛';
+
+  @override
+  String get liveDiagBackendNone => '未检测到系统实时活动通道';
+
+  @override
+  String get liveDiagAllowed => '已就绪';
+
+  @override
+  String get liveDiagChannelMuted => '渠道已关闭或静默';
+
+  @override
+  String get liveDiagPermissionOff => '权限未开';
+
+  @override
+  String get liveDiagFocusOff => '焦点通知未开';
+
+  @override
   String get localeTitle => '语言';
 
   @override
@@ -18357,6 +18438,77 @@ class L10nZh extends L10n {
   String get pluginsLoadRemoteLogs => '请在这台主机上查看引擎日志。';
 
   @override
+  String get pluginsPhoneSkillNotCarried => '已导入文件；手机技能不会随分享生效，要在这台手机上重新学';
+
+  @override
+  String get pluginsFailedNotificationsOff => '「出错提醒」通知已关闭';
+
+  @override
+  String get pluginsBackgroundNoFailedAlerts => '后台运行时，任务出错不会提醒';
+
+  @override
+  String get pluginsSendTestNotification => '发送测试通知';
+
+  @override
+  String get pluginsSendTestNotificationSubtitle => '验证声音、横幅和锁屏提醒是否正常';
+
+  @override
+  String get pluginsSendTestAction => '测试';
+
+  @override
+  String get pluginsTestNotificationTitle => '测试通知';
+
+  @override
+  String get pluginsTestNotificationBody => '通知、声音与横幅已正常工作';
+
+  @override
+  String get pluginsTestNotificationPublic => 'DSH 通知测试';
+
+  @override
+  String get pluginsTestNotificationSent => '已发送测试通知';
+
+  @override
+  String get pluginsTestNotificationBlocked => '系统通知未开启，无法显示测试通知';
+
+  @override
+  String get pluginsWorkshopSection => '创意工坊作品';
+
+  @override
+  String pluginsWorkshopCount(int count) {
+    return '$count 件工坊作品';
+  }
+
+  @override
+  String get pluginsWorkshopNotFound => '工坊目录中未找到';
+
+  @override
+  String get pluginsWorkshopUnavailable => '当前无法从工坊安装';
+
+  @override
+  String get pluginsWorkshopNeedHostForPlugins => '需要连接可安装插件的主机';
+
+  @override
+  String get pluginsWorkshopShareTitle => '分享桌搭';
+
+  @override
+  String get pluginsWorkshopShareDefaultName => '我的桌搭';
+
+  @override
+  String get pluginsWorkshopShareNameHint => '合集名称（选填）';
+
+  @override
+  String get pluginsWorkshopKindPet => '像素宠物';
+
+  @override
+  String get pluginsWorkshopKindCompanion => '伙伴';
+
+  @override
+  String get pluginsWorkshopKindTheme => '主题包';
+
+  @override
+  String get pluginsWorkshopInstallFailed => '没能从工坊安装';
+
+  @override
   String get plugslotsSurfaceComposerTools => '加号面板';
 
   @override
@@ -21242,6 +21394,27 @@ class L10nZh extends L10n {
 
   @override
   String get searchKwQuickPanel => '左滑,快捷入口,手势,滑动,目录,自定义目录,快捷,常用入口';
+
+  @override
+  String get searchKwPetFade => '变淡,渐隐,透明,一直清晰';
+
+  @override
+  String get searchKwMotionDetails => '动效细节,渐进模糊,扫光,乱序,工具栏';
+
+  @override
+  String get searchKwWorkspaceShare => '工作区共享,SAF,文件夹,MT管理器,目录共享,外部访问,workspace';
+
+  @override
+  String get searchKwRootMaintenance => '根目录,维护模式,rootfs,修库,libc,SAF,抢修,锁定启动';
+
+  @override
+  String get searchKwOpenDocumentsUi => '文件管理器,挂载,SAF,Material Files,MT管理器,查看目录';
+
+  @override
+  String get searchNeedsSlimShown => '已在精简模式里收起';
+
+  @override
+  String get searchKwSlimMode => '精简,简洁,收起,隐藏,功能太多,臃肿,伙伴,小屋,酒馆,桌宠,宠物,鲸屿,社区,论坛';
 
   @override
   String get selfUpdateTransport => '安装路线';
