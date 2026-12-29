@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../plugins/seams/seat_state.dart' show seatRouteGuardReportProvider;
-import '../../../remote/ssh/ssh_link.dart';
 import '../../../runtime/runtime_state.dart';
 import '../../../state/connection_state.dart';
 import '../../../state/hosts_state.dart';
@@ -42,8 +41,6 @@ bool islandHostAllowed(
   RouteGuard probed = RouteGuard.unknown,
   bool override = false,
 }) => switch (kind) {
-  HostKind.relay => false,
-  HostKind.ssh => true,
   HostKind.local => override || (reported == true && probed == RouteGuard.present),
 };
 
@@ -135,15 +132,6 @@ final islandHostUrlProvider = Provider.autoDispose.family<Uri?, HostRef>((ref, h
       final status = ref.watch(localRuntimeProvider.select((s) => s.status));
       if (!status.isRunning || status.baseUrl == null || status.token == null) return null;
       return islandLaunchUri(status.baseUrl!, status.token!);
-    case HostKind.ssh:
-      ref.watch(hostLinkStatusProvider(host));
-      final link = ref.watch(hostLinkProvider(host));
-      final port = link is SshHostLink ? link.localPort : null;
-      final token = link is SshHostLink ? link.endpoint?.token : null;
-      if (port == null || token == null) return null;
-      return islandLaunchUri('http://127.0.0.1:$port', token);
-    case HostKind.relay:
-      return null;
   }
 });
 

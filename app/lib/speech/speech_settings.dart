@@ -8,7 +8,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../companion/companion_voice_source.dart';
+import 'voice_source.dart';
 import '../secrets/secure_storage.dart';
 import '../state/android_features.dart';
 import 'speech_audio.dart';

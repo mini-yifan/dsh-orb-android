@@ -71,7 +71,7 @@ class FeatureOffline extends ConsumerWidget {
         title: l10n.featuresHostUnreachable(name ?? l10n.commonRemoteHost),
         body: status.error?.message,
         action: status.error?.retryable ?? true
-            ? (l10n.commonRetry, () => ref.read(remoteConnectionProvider(host).notifier).retry())
+            ? (l10n.commonRetry, () => ref.invalidate(activeConnectionProvider))
             : null,
       );
     }

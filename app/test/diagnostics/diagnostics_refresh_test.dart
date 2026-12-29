@@ -296,10 +296,6 @@ void main() {
           connectionReads++;
           return const AsyncData<HostConnection?>(null);
         }),
-        hostLinkProvider.overrideWith((ref, host) {
-          linkReads++;
-          return null;
-        }),
       ],
     );
     await f.publisher.publish();

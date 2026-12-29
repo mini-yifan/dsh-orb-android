@@ -124,11 +124,7 @@ class _SelectedHost extends ActiveHostController {
   _SelectedHost(this.host);
   final HostConnection? host;
   @override
-  HostRef build() => switch (host?.kind) {
-    HostKind.ssh => HostRef.ssh(host!.hostId!),
-    HostKind.relay => HostRef.relay(host!.hostId!),
-    _ => HostRef.local,
-  };
+  HostRef build() => HostRef.local;
 }
 
 /// [selectHost]: also select [host] as the active host. Pass false when the

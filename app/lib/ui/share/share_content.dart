@@ -7,7 +7,7 @@ import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../l10n/l10n.dart';
-import '../../share_code/conversation_redact.dart' show redactText;
+import 'conversation_redact.dart' show redactText;
 import '../../state/app_notes.dart';
 import '../../state/chat_state.dart';
 import '../../update/update_config.dart' show updateRepo;

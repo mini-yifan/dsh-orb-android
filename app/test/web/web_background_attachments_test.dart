@@ -62,7 +62,7 @@ void main() {
               overrides: [
                 ...harness.overrides,
                 operatingSystemProvider.overrideWithValue(os),
-                dshWebAccessProvider.overrideWithValue(SshDshWeb(url, 'fixture SSH')),
+                dshWebAccessProvider.overrideWithValue(const LocalDshWeb()),
               ],
             ),
           );

@@ -15,14 +15,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/l10n.dart';
 import '../../state/account_state.dart' show accountBrowserProvider;
 import '../../state/pull_request/pull_request_state.dart';
-import '../../state/workshop_account_state.dart';
 import '../common/app_sheet.dart';
 import '../common/brief_notice.dart';
 import '../common/list_page_row.dart';
 import '../common/sheet_title_bar.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
-import '../workshop/workshop_sign_in.dart' show showGitHubSignInSheet;
 
 /// What the row says, or null when it should not show.
 String? pullRequestRowValue(L10n l10n, PullRequestLookup lookup, {required bool signedIn}) {
@@ -123,8 +121,7 @@ class PullRequestRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final lookup = ref.watch(pullRequestProvider(sessionId));
-    final signedIn = ref.watch(pullRequestAccountProvider.select((s) => s.phase == WorkshopAccountPhase.signedIn));
-    final value = pullRequestRowValue(l10n, lookup, signedIn: signedIn);
+    final value = pullRequestRowValue(l10n, lookup, signedIn: false);
     if (value == null) return const SizedBox.shrink();
     final standing = ciStanding(lookup.pull);
     return ListPageRow(
@@ -173,32 +170,12 @@ class PullRequestSheet extends ConsumerWidget {
     showBriefNotice(context, context.l10n.pullRequestOpenFailed);
   }
 
-  Future<void> _signIn(BuildContext context) {
-    final l10n = context.l10n;
-    return showGitHubSignInSheet(
-      context,
-      account: pullRequestAccountProvider,
-      title: l10n.pullRequestSignInTitle,
-      lead: l10n.pullRequestSignInLead,
-    );
-  }
-
-  Future<void> _signOut(BuildContext context, WidgetRef ref) async {
-    try {
-      await ref.read(pullRequestAccountProvider.notifier).signOut();
-    } on Object {
-      if (context.mounted) showBriefNotice(context, context.l10n.commonFailed);
-    }
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = DshColors.of(context);
     final lookup = ref.watch(pullRequestProvider(sessionId));
-    final account = ref.watch(pullRequestAccountProvider);
-    final login = account.phase == WorkshopAccountPhase.signedIn ? account.login : null;
     final pull = lookup.pull;
     final git = lookup.git;
     final bottom = MediaQuery.paddingOf(context).bottom;
@@ -224,9 +201,7 @@ class PullRequestSheet extends ConsumerWidget {
         color: colors.warning,
       ),
       GitHubFailure.notFound when git != null => note(
-        login == null
-            ? l10n.pullRequestSignInNeeded(git.bases.first.toString())
-            : l10n.pullRequestNoAccess(login, git.bases.first.toString()),
+        l10n.pullRequestSignInNeeded(git.bases.first.toString()),
       ),
       GitHubFailure.unavailable when pull != null => note(l10n.pullRequestStale, color: colors.warning),
       _ => null,
@@ -309,8 +284,6 @@ class PullRequestSheet extends ConsumerWidget {
                         label: Text(l10n.pullRequestOpenOnGitHub),
                       ),
                     ),
-                  const SizedBox(height: 12),
-                  _account(context, ref, login, wantsSignIn: lookup.failure == GitHubFailure.notFound),
                 ],
               ),
             ),
@@ -368,38 +341,9 @@ class PullRequestSheet extends ConsumerWidget {
     ];
   }
 
-  /// Who asks GitHub: the account and its way out, or the way in.
-  Widget _account(BuildContext context, WidgetRef ref, String? login, {required bool wantsSignIn}) {
-    final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final text = login == null ? l10n.pullRequestAnonymous : l10n.pullRequestSignedIn(login);
-    final (String label, Future<void> Function() act) = switch ((login, wantsSignIn)) {
-      (null, _) => (l10n.pullRequestSignIn, () => _signIn(context)),
-      (_, true) => (
-        l10n.pullRequestSwitchAccount,
-        () async {
-          await _signOut(context, ref);
-          if (context.mounted) await _signIn(context);
-        },
-      ),
-      _ => (l10n.pullRequestSignOut, () => _signOut(context, ref)),
-    };
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(SheetTitleBar.inset, 0, SheetTitleBar.inset - 8, 0),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(text, style: theme.textTheme.bodySmall?.copyWith(color: DshColors.of(context).textTertiary)),
-          ),
-          TextButton(
-            key: const ValueKey('pull-request-account'),
-            onPressed: () => unawaited(act()),
-            child: Text(label),
-          ),
-        ],
-      ),
-    );
-  }
+  /// Who asks GitHub (forum sign-in removed in this build).
+  Widget _account(BuildContext context, WidgetRef ref, String? login, {required bool wantsSignIn}) =>
+      const SizedBox.shrink();
 }
 
 /// The checks: the failed ones, the rest folded behind one row.

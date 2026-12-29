@@ -15,7 +15,6 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.PluginRegistry
 import io.github.ccch1mneyyy.dsh_app.R
-import io.github.ccch1mneyyy.dsh_app.companion.CompanionAssistant
 import io.github.ccch1mneyyy.dsh_app.icons.LauncherIconPlugin
 import java.util.UUID
 import java.util.concurrent.ExecutorService
@@ -148,23 +147,7 @@ class ShortcutsPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
         }
         // Consumed either way: an entry without our token goes nowhere.
         if (intent.getStringExtra(EXTRA_TOKEN) != token) return true
-        if (kind == KIND_COMPANION_ASSISTANT) {
-            val event = mapOf("kind" to kind,
-                "page" to CompanionAssistant.takePage(intent.getStringExtra(EXTRA_ASSIST_PAGE)),
-                "returnToApp" to intent.getBooleanExtra(EXTRA_ASSIST_RETURN, false))
-            // Repeated system invocations while Flutter is starting all open the same room.
-            pending.removeAll { it["kind"] == KIND_COMPANION_ASSISTANT }
-            if (ready) methods.invokeMethod("entry", event) else pending += event
-            return true
-        }
-        if (kind == KIND_COMPANION_TASK) {
-            val taskId = intent.getStringExtra(EXTRA_TASK)
-            val revision = intent.getLongExtra(EXTRA_TASK_REV, 0)
-            if (taskId.isNullOrEmpty() || revision < 1) return true
-            val event = mapOf("kind" to kind, "taskId" to taskId, "taskRev" to revision)
-            if (ready) methods.invokeMethod("entry", event) else pending += event
-            return true
-        }
+        if (kind == KIND_COMPANION_ASSISTANT || kind == KIND_COMPANION_TASK) return true
         if (kind != KIND_NEW && kind != KIND_VOICE && kind != KIND_CHAT && kind != KIND_MESH) return true
         val sessionId = intent.getStringExtra(EXTRA_SESSION)
         if ((kind == KIND_CHAT || kind == KIND_MESH) && sessionId.isNullOrEmpty()) return true

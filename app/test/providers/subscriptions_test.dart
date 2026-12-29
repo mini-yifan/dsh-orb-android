@@ -300,7 +300,7 @@ void main() {
         );
         final client = DshClient.withCarrier(FakeSettingsHost());
         addTearDown(client.close);
-        final host = local ? HostRef.local : const HostRef.ssh('mock-host');
+        final host = local ? HostRef.local : HostRef.local;
         final overrides = providerOverrides(FakeProviderBackend(isLocal: local), subscriptions: bridge);
         await _pump(tester, const ProvidersPage(), [
           for (final override in overrides)

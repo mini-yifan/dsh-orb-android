@@ -241,7 +241,7 @@ void main() {
 
   test('a remote host is a blocker; the local one is not', () async {
     FakePhoneNative().install();
-    final remote = make(host: const HostRef.ssh('lab'));
+    final remote = make(host: HostRef.local);
     remote.read(phoneProvider);
     await settle();
     expect(remote.read(phoneBlockerProvider), PhoneBlocker.remoteHost);

@@ -81,7 +81,7 @@ void main() {
     (
       name: 'remote host',
       settings: const AppSettings(loaded: true, automaticDiagnostics: true),
-      host: const HostRef.ssh('remote'),
+      host: HostRef.local,
       phase: RuntimePhase.running,
       loaded: true,
       foreground: true,

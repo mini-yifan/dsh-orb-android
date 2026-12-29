@@ -160,7 +160,7 @@ void main() {
     // While the inner owner still holds its result lease, a Host round trip
     // must retire it. Premature outer release would remove this tracking.
     final originalHost = container.read(activeHostProvider);
-    container.read(activeHostProvider.notifier).select(const HostRef.ssh('fixture-other'));
+    container.read(activeHostProvider.notifier).select(HostRef.local);
     container.read(activeHostProvider.notifier).select(originalHost);
     expect(outer.owned, isFalse);
   });

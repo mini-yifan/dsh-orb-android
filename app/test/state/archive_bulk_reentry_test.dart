@@ -99,7 +99,7 @@ void main() {
         if (next == null && !changed) {
           changed = true;
           container.read(switchConnectionProvider.notifier).set(connectionB);
-          container.read(activeHostProvider.notifier).select(HostRef.ssh('pc'));
+          container.read(activeHostProvider.notifier).select(HostRef.local);
           if (roundTrip) {
             container.read(switchConnectionProvider.notifier).set(connectionA);
             container.read(activeHostProvider.notifier).select(HostRef.local);

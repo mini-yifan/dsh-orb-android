@@ -124,18 +124,7 @@ class PetOverlayPlugin : FlutterPlugin, ActivityAware {
                 result.success(null)
             }
             "companionLine" -> {
-                if (call.hasArgument("noticeEpoch")) {
-                    val expected = call.argument<Any>("noticeEpoch")
-                    if ((expected !is Long && expected !is Int) ||
-                        !io.github.ccch1mneyyy.dsh_app.companion.CompanionNotices.get(context)
-                            .allows((expected as Number).toLong())) {
-                        result.success(false)
-                        return
-                    }
-                }
-                result.success(PetOverlay.companionLine(
-                    call.argument<String>("id"), call.argument<String>("text"), call.argument<String>("emotion"),
-                    call.argument<Boolean>("speaking") == true))
+                result.success(false)
             }
             "companionSpeech" -> {
                 PetOverlay.companionSpeech(call.argument<String>("id"),

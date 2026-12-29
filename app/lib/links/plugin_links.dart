@@ -11,10 +11,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/l10n.dart';
-import '../share_hosted/hosted_config.dart' show shareHostOrigin;
 import '../state/plugins_state.dart';
 import '../ui/plugins/plugin_detail_sheet.dart' show showMarketPluginSheet;
 import 'app_links.dart';
+
+const shareHostOrigin = 'https://www.dshorb.top';
 
 final _packageName = RegExp(r'^(?:@[a-z0-9][a-z0-9._~-]*/)?[a-z0-9][a-z0-9._~-]*$');
 

@@ -7,14 +7,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
 import '../../orb_features.dart';
-import '../../launch/launch_state.dart';
-import '../../launch/startup_trace.dart';
+import '../../state/startup_trace.dart';
 import '../../runtime/local_footprint.dart';
 import '../../diagnostics/diagnostics_publish.dart';
 import '../../diagnostics/automatic_diagnostics.dart';
 import '../../runtime/runtime_bridge.dart';
 import '../../runtime/runtime_state.dart';
-import '../../share_code/guest_fs.dart';
+import '../../runtime/guest_fs.dart';
 import '../../state/android_features.dart';
 import '../../state/engine_control.dart';
 import '../../state/hosts_state.dart';
@@ -28,7 +27,6 @@ import '../../usage/usage_stats.dart';
 import '../common/usage_privacy_notice.dart';
 import '../onboarding/onboarding_flow.dart';
 import '../onboarding/setup_progress.dart';
-import '../remote/remote_screen.dart';
 import '../theme/theme.dart';
 import '../web/mode_home.dart';
 import 'brand_mark.dart';
@@ -231,31 +229,7 @@ class _RootGateState extends ConsumerState<RootGate> {
     unawaited(_prefs.setSetupStep(null));
   }
 
-  /// 「远程主机」: the host list over the setup step. Picking a host there
-  /// (it closes itself) finishes first run without the runtime; coming back
-  /// without one returns to the choice.
-  Future<void> _useRemote() async {
-    if (_pickingRemote) return;
-    _pickingRemote = true;
-    _observeSetup(UsageOperation.onboardingRemote);
-    try {
-      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RemoteScreen()));
-    } finally {
-      _pickingRemote = false;
-    }
-    if (!mounted || ref.read(activeHostProvider).isLocal) {
-      _setupUsage?.call(UsageOutcome.cancelled);
-      _setupUsage = null;
-      return;
-    }
-    if (_beside) _leaveBeside();
-    await ref.read(onboardingPrefsProvider.notifier).setLocalDeclined(true);
-    // What installing does on the other path: Android 13 asks about
-    // notifications once the channels exist, before the first reply lands.
-    unawaited(ref.read(notifyChannelProvider).status().then<void>((_) {}, onError: (_) {}));
-    _autoStartDone = true;
-    _goTo(null);
-  }
+  Future<void> _useRemote() async {}
 
   /// Writes the diagnostics snapshot once per engine run, after the frame that saw it.
   /// Widget tests have no rootfs and must not leave diagnostics timeouts behind.
@@ -404,9 +378,7 @@ class _RootGateState extends ConsumerState<RootGate> {
       _launchReady = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         StartupTrace.mark('first page');
-        final launch = LaunchController.active.value;
-        if (launch == null) return StartupTrace.finished();
-        launch.ready();
+        StartupTrace.finished();
       });
     }
     return AnimatedSwitcher(

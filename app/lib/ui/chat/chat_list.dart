@@ -24,8 +24,6 @@ import '../../state/attachments.dart' show DraftAttachment;
 import '../../state/chat_reveal.dart';
 import '../../state/chat_state.dart';
 import '../../state/connection_state.dart';
-import '../../companion/companion_reply.dart' show companionHasMarks, companionWithoutMarks;
-import '../../companion/companion_state.dart' show companionSessionFilterProvider;
 import '../../state/hosts_state.dart' show HostKind, activeHostProvider;
 import '../../state/regenerate.dart';
 import '../../state/sessions_state.dart';
@@ -971,13 +969,11 @@ class _ChatListState extends ConsumerState<ChatList> with SingleTickerProviderSt
   Widget build(BuildContext context) {
     final s = ref.watch(chatProvider(widget.sessionId));
     _running = s.running;
-    // Her conversation reads as talk: marks out, what she used folded away.
-    _hers = ref.watch(companionSessionFilterProvider)(ref.watch(activeHostProvider), widget.sessionId);
     _deriveRows(
       s,
-      foldTurns: _hers || ref.watch(settingsProvider.select((s) => s.foldCompletedTurns)),
+      foldTurns: ref.watch(settingsProvider.select((s) => s.foldCompletedTurns)),
       artifacts: ref.watch(sessionArtifactsProvider(widget.sessionId)),
-      compactTools: _hers,
+      compactTools: false,
     );
     final rows = _rows;
     final split = _split;
@@ -1306,14 +1302,7 @@ class _ChatListState extends ConsumerState<ChatList> with SingleTickerProviderSt
   // ---------------------------------------------------------------------------
   // 消息操作:分叉打开的是一个新对话,原对话不动。
 
-  /// This is the companion's conversation (伙伴小屋).
-  bool _hers = false;
-
   Widget _reply(AssistantChatItem item, bool showActions, TurnTrace? footnote) {
-    // Her expression and action marks move her in the room; here they are not words.
-    if (_hers && companionHasMarks(item.text, streaming: item.streaming)) {
-      item = replyWithText(item, companionWithoutMarks(item.text, streaming: item.streaming));
-    }
     // A picture a media card shows is not drawn again in the reply.
     if (item.text.contains('![')) {
       if (withoutShownImages(item.text, ref.read(sessionMediaPathsProvider(widget.sessionId))) case final text?) {

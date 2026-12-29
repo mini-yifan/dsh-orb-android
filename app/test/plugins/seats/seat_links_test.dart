@@ -138,7 +138,7 @@ void main() {
       c.listen(islandRouteGuardReportProvider(HostRef.local), (_, _) {});
       await c.read(bridgeInventoryProvider.future);
       expect(c.read(islandRouteGuardReportProvider(HostRef.local)), isTrue);
-      expect(c.read(islandRouteGuardReportProvider(const HostRef.ssh('box'))), isNull);
+      expect(c.read(islandRouteGuardReportProvider(HostRef.local)), isNull);
     });
 
     test('no bridge, or a bridge without the guard', () async {

@@ -29,7 +29,6 @@ import android.os.Process
 import android.os.SystemClock
 import android.view.Display
 import android.view.WindowManager
-import io.github.ccch1mneyyy.dsh_app.companion.CompanionConversationNotification
 import io.github.ccch1mneyyy.dsh_app.phone.a11y.CompanionScreenChange
 import io.github.ccch1mneyyy.dsh_app.phone.a11y.LocalOcrBoundary
 import io.github.ccch1mneyyy.dsh_app.phone.a11y.LocalOcrResult
@@ -149,20 +148,9 @@ class CompanionScreenProjectionService : Service() {
         }
         instance = this
         try {
-            CompanionConversationNotification.startForeground(this) { notification ->
-                if (Build.VERSION.SDK_INT >= 29) {
-                    startForeground(CompanionConversationNotification.ID, notification,
-                        ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
-                } else startForeground(CompanionConversationNotification.ID, notification)
-            }
-            foreground = true
-            val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
-            if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenOff, filter, RECEIVER_NOT_EXPORTED)
-            else registerReceiver(screenOff, filter)
-            receiverRegistered = true
-            getSystemService(DisplayManager::class.java).registerDisplayListener(displayListener, worker)
-            displayRegistered = true
-            worker.post { startCapture(code, data) }
+            // Companion always-on notification service was removed in DSH Orb slimming.
+            end()
+            return START_NOT_STICKY
         } catch (_: Exception) { end() }
         return START_NOT_STICKY
     }

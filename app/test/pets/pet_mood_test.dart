@@ -14,7 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 final t0 = DateTime(2026, 10, 25, 15);
 const local = HostRef.local;
-const ssh = HostRef.ssh('box');
+const ssh = HostRef.local;
 
 PetFocus focus(String id, [PetActivity activity = PetActivity.none, bool compacting = false]) =>
     PetFocus(host: local, sessionId: id, activity: activity, compacting: compacting);

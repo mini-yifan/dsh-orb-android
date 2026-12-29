@@ -1,37 +1,98 @@
-// The share panel's pages: the first one (what to share, then where it goes),
-// 「链接」 and 「文件」. 「图片」 is share_image_page.dart; 「选中消息」 the message
-// picker. docs/design/share-redesign.md §4.
-//
-//   分享
-//   (( 这条回复 )  选中消息   整段对话 )
-//   (✓ 思考过程) (✓ 工具调用) (✓ 图片)
-//   [ card ]
-//   ⛨ 2 条消息 · 3 次工具调用 · 密钥已隐藏          调整
-//     (链接)    (图片)    (文件)    (文字)
-
-import 'dart:async';
+// The share panel's pages (local-only): the first page (what to share, then
+// image / file / text), and 「文件」 for delivered artifacts. 「图片」 is
+// share_image_page.dart; 「选中消息」 is share_picker.dart.
 
 import 'package:flutter/material.dart';
 
-import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
-import '../../share_code/conversation_share.dart' show DecodedConversation, maxConversationFileBytes;
-import '../common/app_dialog.dart';
 import '../common/app_sheet.dart';
 import '../common/list_page_row.dart';
+import '../common/pressable.dart';
 import '../common/segmented_pill.dart';
 import '../common/sheet_navigator.dart';
-import '../replay/conversation_out.dart';
-import '../replay/replay_page.dart' show openConversationReplay;
 import '../session/workspace_files.dart' show formatBytes;
-import '../share_code/share_code_panel.dart' show ShareQrPage;
-import '../share_code/share_code_widgets.dart';
-import '../share_hosted/hosted_links_page.dart' show linkExpiryText;
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'share_image_page.dart';
 import 'share_panel.dart';
 import 'share_picker.dart';
+
+/// A row of round icon-and-label actions at the bottom of a share page.
+class ShareActionRow extends StatelessWidget {
+  const ShareActionRow({super.key, required this.actions});
+
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [for (final action in actions) Expanded(child: action)],
+  );
+}
+
+/// One round action button inside [ShareActionRow].
+class ShareAction extends StatelessWidget {
+  const ShareAction({
+    super.key,
+    required this.icon,
+    required this.label,
+    this.onTap,
+    this.busy = false,
+    this.done = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+  final bool busy;
+  final bool done;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = DshColors.of(context);
+    final enabled = onTap != null && !busy;
+    final Color foreground = enabled || busy
+        ? (done ? theme.colorScheme.primary : theme.colorScheme.onSurface)
+        : colors.textTertiary.withValues(alpha: 0.5);
+    return Pressable(
+      enabled: enabled,
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: theme.colorScheme.onSurface.withValues(alpha: enabled || busy ? 0.08 : 0.04),
+              ),
+              alignment: Alignment.center,
+              child: busy
+                  ? SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2, strokeCap: StrokeCap.round, color: foreground),
+                    )
+                  : Icon(done ? AppIcons.done : icon, size: 22, color: foreground),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.labelSmall?.copyWith(color: foreground),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 /// The first page: scope, what it includes, the card, then the ways out.
 class SharePanelHome extends StatelessWidget {
@@ -111,13 +172,6 @@ class SharePanelHome extends StatelessWidget {
     final destinations = ShareActionRow(
       key: const ValueKey('share-destinations'),
       actions: [
-        if (model.linkMaker != null)
-          ShareAction(
-            key: const ValueKey('share-to-link'),
-            icon: AppIcons.link,
-            label: l10n.viewShareLink,
-            onTap: ready ? () => _open(context, (_) => const ShareLinkPage()) : null,
-          ),
         ShareAction(
           key: const ValueKey('share-to-image'),
           icon: AppIcons.shareImage,
@@ -129,12 +183,13 @@ class SharePanelHome extends StatelessWidget {
                 )
               : null,
         ),
-        ShareAction(
-          key: const ValueKey('share-to-file'),
-          icon: AppIcons.shareFile,
-          label: l10n.viewShareAsFile,
-          onTap: ready ? () => _open(context, (_) => const ShareFilePage()) : null,
-        ),
+        if (model.artifact != null)
+          ShareAction(
+            key: const ValueKey('share-to-file'),
+            icon: AppIcons.shareFile,
+            label: l10n.viewShareAsFile,
+            onTap: ready ? () => _open(context, (_) => const ShareFilePage()) : null,
+          ),
         if (conversation)
           ShareAction(
             key: const ValueKey('share-to-text'),
@@ -172,7 +227,6 @@ class SharePanelHome extends StatelessWidget {
   }
 }
 
-/// While the conversation arrives, or when it has nothing to share.
 class _Placeholder extends StatelessWidget {
   const _Placeholder({required this.empty});
 
@@ -198,15 +252,10 @@ class _Placeholder extends StatelessWidget {
   }
 }
 
-/// 「⛨ 2 条消息 · 3 次工具调用 · 密钥已隐藏  调整」: what goes out, in one
-/// line; a file's kind and size for a delivered file.
 class _Summary extends StatelessWidget {
   const _Summary({this.onAdjust});
 
   final VoidCallback? onAdjust;
-
-  /// The row's height: the 「调整」 button's, so the row keeps its place when
-  /// the button comes and goes.
   static const height = 40.0;
 
   @override
@@ -269,17 +318,11 @@ class _Summary extends StatelessWidget {
   }
 }
 
-/// 「预览」: the replay the receiver gets (no 「接着聊」).
-void _previewReplay(BuildContext context, ShareBuild built) =>
-    unawaited(openConversationReplay(context, DecodedConversation(built.share, built.assets, code: ''), preview: true));
-
-/// What goes out as a file: its name, its size, and 「预览」 when it replays.
 class _FileTile extends StatelessWidget {
-  const _FileTile({required this.name, this.size, this.onPreview});
+  const _FileTile({required this.name, this.size});
 
   final String name;
   final String? size;
-  final VoidCallback? onPreview;
 
   @override
   Widget build(BuildContext context) => SheetGroup(
@@ -291,333 +334,29 @@ class _FileTile extends StatelessWidget {
         title: name,
         titleMaxLines: 2,
         subtitle: size,
-        trailing: onPreview == null
-            ? null
-            : TextButton(
-                key: const ValueKey('share-preview-replay'),
-                style: TextButton.styleFrom(minimumSize: const Size(0, 44)),
-                onPressed: onPreview,
-                child: Text(context.l10n.viewSharePreview),
-              ),
       ),
     ],
   );
 }
 
-// ── 链接 ───────────────────────────────────────────────────────────────────
-
-/// 「链接」: how long it lives, then the link and what to do with it.
-///
-/// ```
-/// ‹ 链接
-/// (  7 天  (( 30 天 ))  永久  )
-/// 🔒 端到端加密，服务器看不到内容
-/// ┌ 🔗 go.dshtui.com/c/a1B2c3D4e5 · 11 月 24 日到期 ┐
-/// (复制链接) (二维码) (分享) (停止分享)       or  [ 生成链接 ]
-///               我的分享链接
-/// ```
-class ShareLinkPage extends StatefulWidget {
-  const ShareLinkPage({super.key});
-
-  @override
-  State<ShareLinkPage> createState() => _ShareLinkPageState();
-}
-
-class _ShareLinkPageState extends State<ShareLinkPage> {
-  bool _copied = false;
-  Timer? _copiedReset;
-  late final SharePanelModel _model = SharePanelScope.of(context);
-
-  @override
-  void initState() {
-    super.initState();
-    // The size (and whether it fits) shows before the link is made.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(_model.prepare());
-    });
-  }
-
-  @override
-  void dispose() {
-    _copiedReset?.cancel();
-    super.dispose();
-  }
-
-  Future<void> _copy() async {
-    Feel.tap();
-    await _model.copyLink();
-    if (!mounted) return;
-    setState(() => _copied = true);
-    _copiedReset?.cancel();
-    _copiedReset = Timer(const Duration(milliseconds: 1600), () {
-      if (mounted) setState(() => _copied = false);
-    });
-  }
-
-  void _qr(SharePanelModel model) {
-    final link = model.link;
-    final built = model.built;
-    if (link == null || built == null) return;
-    SheetNavigator.of(context).push((_) => ShareQrPage(link: '${link.url}', title: built.share.title));
-  }
-
-  Future<void> _stop(SharePanelModel model) async {
-    final l10n = context.l10n;
-    final title = model.built?.share.title ?? '';
-    final ok = await showAppDialog<bool>(
-      context: context,
-      builder: (dialog) => AlertDialog(
-        title: Text(l10n.viewShareStopTitle),
-        content: Text(l10n.remoteHostedDeleteBody(title)),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialog, false), child: Text(l10n.commonCancel)),
-          FilledButton(
-            key: const ValueKey('share-link-stop-confirm'),
-            style: FilledButton.styleFrom(
-              backgroundColor: DshColors.of(dialog).danger,
-              foregroundColor: DshColors.of(dialog).onDanger,
-            ),
-            onPressed: () => Navigator.pop(dialog, true),
-            child: Text(l10n.viewShareStop),
-          ),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    // The page is taken down, as a delete on 我的分享 does.
-    Feel.thud();
-    await model.stopLink();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final colors = DshColors.of(context);
-    final model = SharePanelScope.of(context);
-    final link = model.link;
-    final stopped = model.stopped;
-    final built = model.built;
-    final busy = model.work == ShareWork.link;
-    final tooLarge = built?.tooLarge ?? false;
-    final top = <Widget>[
-      SegmentedPill<LinkExpiry>(
-        key: const ValueKey('share-link-expiry'),
-        segments: [for (final e in LinkExpiry.values) PillSegment(e, e.label)],
-        selected: model.expiry,
-        onChanged: busy ? null : (e) => model.expiry = e,
-      ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(8, 12, 8, 0),
-        child: Row(
-          children: [
-            Icon(AppIcons.lock, size: 14, color: colors.textTertiary),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                l10n.viewShareLinkHint,
-                style: theme.textTheme.bodySmall?.copyWith(color: colors.textTertiary),
-              ),
-            ),
-          ],
-        ),
-      ),
-      const SizedBox(height: 16),
-      if (link != null)
-        SheetGroup(
-          margin: EdgeInsets.zero,
-          children: [
-            ListPageRow(
-              key: const ValueKey('share-link-row'),
-              icon: AppIcons.link,
-              title: link.display,
-              // Large text on a narrow phone: the address wraps, never cut.
-              titleMaxLines: 4,
-              titleStyle: AppType.mono(size: 14, color: theme.colorScheme.onSurface),
-              subtitle: linkExpiryText(link.expiresAt, model.now()),
-            ),
-          ],
-        )
-      else if (stopped != null)
-        SheetGroup(
-          margin: EdgeInsets.zero,
-          children: [
-            ListPageRow(
-              key: const ValueKey('share-link-stopped'),
-              icon: AppIcons.stopSharing,
-              iconColor: colors.textTertiary,
-              title: l10n.viewShareStopped,
-              trailing: TextButton(
-                key: const ValueKey('share-link-restore'),
-                style: TextButton.styleFrom(minimumSize: const Size(0, 44)),
-                onPressed: model.restoreLink,
-                child: Text(l10n.remoteUndo),
-              ),
-            ),
-          ],
-        )
-      else
-        _FileTile(
-          name: built?.share.title ?? model.chat.title ?? '',
-          size: built == null ? null : formatBytes(built.file.bytes),
-          onPreview: built == null ? null : () => _previewReplay(context, built),
-        ),
-    ];
-    final Widget action;
-    if (link == null) {
-      action = FilledButton(
-        key: const ValueKey('share-link-make'),
-        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(ShareActionBar.height)),
-        onPressed: busy || tooLarge || built == null ? null : model.makeLink,
-        child: busy
-            ? SizedBox.square(
-                dimension: 18,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  strokeCap: StrokeCap.round,
-                  color: theme.colorScheme.onPrimary,
-                ),
-              )
-            : Text(l10n.viewShareCreateLink),
-      );
-    } else {
-      action = ShareActionRow(
-        actions: [
-          ShareAction(
-            key: const ValueKey('share-link-copy'),
-            icon: AppIcons.link,
-            label: _copied ? l10n.commonCopied : l10n.commonCopyLink,
-            done: _copied,
-            onTap: _copy,
-          ),
-          ShareAction(
-            key: const ValueKey('share-link-qr'),
-            icon: AppIcons.qrCode,
-            label: l10n.viewQrCode,
-            onTap: () => _qr(model),
-          ),
-          ShareAction(
-            key: const ValueKey('share-link-share'),
-            icon: AppIcons.share,
-            label: l10n.commonShare,
-            onTap: model.shareLink,
-          ),
-          ShareAction(
-            key: const ValueKey('share-link-stop'),
-            icon: AppIcons.stopSharing,
-            label: l10n.viewShareStop,
-            onTap: () => _stop(model),
-          ),
-        ],
-      );
-    }
-    final String? error =
-        model.error ?? (tooLarge ? l10n.viewShareTooLarge(maxConversationFileBytes ~/ (1024 * 1024)) : null);
-    return SharePageLayout(
-      title: l10n.viewShareLink,
-      top: top,
-      bottom: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ShareStatusBar(error: error, child: action),
-          const SizedBox(height: 4),
-          const Center(child: ManageLinksButton()),
-        ],
-      ),
-    );
-  }
-}
-
-// ── 文件 ───────────────────────────────────────────────────────────────────
-
-/// 「文件」: a conversation as a dsh-go file, a web page or Markdown; a
-/// delivered file as itself. Then 「保存」 / 「分享」.
-class ShareFilePage extends StatefulWidget {
+/// 「文件」: a delivered file saved to Downloads or handed to the share sheet.
+class ShareFilePage extends StatelessWidget {
   const ShareFilePage({super.key});
 
   @override
-  State<ShareFilePage> createState() => _ShareFilePageState();
-}
-
-class _ShareFilePageState extends State<ShareFilePage> {
-  late final SharePanelModel _model = SharePanelScope.of(context);
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _model.conversation != null) unawaited(_model.prepare());
-    });
-  }
-
-  @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final colors = DshColors.of(context);
     final model = SharePanelScope.of(context);
     final artifact = model.artifact;
-    final built = model.built;
-    final format = model.format;
-    final String name;
-    final String? size;
-    final String? hint;
-    if (artifact != null) {
-      name = artifact.artifact.name;
-      size = [artifact.artifact.typeLabel, if (artifact.artifact.bytes case final b?) formatBytes(b)].join(' · ');
-      hint = null;
-    } else {
-      name = ConversationOut.fileName(built?.share.title ?? model.chat.title ?? '', format);
-      size = built == null ? null : formatBytes(built.of(format).bytes);
-      hint = switch (format) {
-        ConversationFormat.file => l10n.viewShareFileHint,
-        ConversationFormat.page => l10n.viewShareWebHint,
-        ConversationFormat.markdown => l10n.viewShareMarkdownHint,
-      };
-    }
-    final top = <Widget>[
-      if (artifact == null) ...[
-        SegmentedPill<ConversationFormat>(
-          key: const ValueKey('share-file-format'),
-          segments: [
-            PillSegment(ConversationFormat.file, l10n.viewShareChatFile),
-            PillSegment(ConversationFormat.page, l10n.viewShareWebPage),
-            PillSegment(ConversationFormat.markdown, 'Markdown'),
-          ],
-          selected: format,
-          onChanged: model.work == null ? (f) => model.format = f : null,
-        ),
-        const SizedBox(height: 16),
-      ],
-      _FileTile(
-        name: name,
-        size: size,
-        onPreview: built == null || !format.carriesFile || artifact != null
-            ? null
-            : () => _previewReplay(context, built),
-      ),
-      if (hint != null)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(8, 10, 8, 0),
-          child: Text(
-            hint,
-            key: const ValueKey('share-file-hint'),
-            style: theme.textTheme.bodySmall?.copyWith(color: colors.textTertiary),
-          ),
-        ),
-    ];
-    final ready = artifact != null || built != null;
-    final idle = ready && !model.fileTooLarge;
+    if (artifact == null) return const SizedBox.shrink();
+    final name = artifact.artifact.name;
+    final size = [artifact.artifact.typeLabel, if (artifact.artifact.bytes case final b?) formatBytes(b)].join(' · ');
     final progress = model.progress;
-    final String? error =
-        model.error ??
-        (model.fileTooLarge ? l10n.viewShareTooLarge(maxConversationFileBytes ~/ (1024 * 1024)) : null);
     return SharePageLayout(
       title: l10n.viewShareAsFile,
-      top: top,
+      top: [_FileTile(name: name, size: size)],
       bottom: ShareStatusBar(
-        error: error,
+        error: model.error,
         status: progress == null || model.work == null ? null : l10n.chatDownloadingPercent((progress * 100).round()),
         child: ShareActionBar(
           saveKey: const ValueKey('share-file-save'),
@@ -629,8 +368,8 @@ class _ShareFilePageState extends State<ShareFilePage> {
             ShareWork.sharing => ShareActionBusy.sharing,
             _ => null,
           },
-          onSave: idle ? model.saveFile : null,
-          onShare: idle ? model.shareFile : null,
+          onSave: model.saveFile,
+          onShare: model.shareFile,
         ),
       ),
     );

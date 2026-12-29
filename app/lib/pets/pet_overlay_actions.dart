@@ -38,8 +38,6 @@ HostRef? petActionHost(Object? raw) {
     if (m is! Map || m['id'] is! String || (m['id'] as String).isEmpty) return null;
     return switch (m['kind']) {
       'local' when m['id'] == 'local' => HostRef.local,
-      'ssh' => HostRef.ssh(m['id'] as String),
-      'relay' => HostRef.relay(m['id'] as String),
       _ => null,
     };
   } catch (_) {
@@ -49,14 +47,7 @@ HostRef? petActionHost(Object? raw) {
 
 final petHostChoicesProvider = Provider<List<PetHostChoice>>((ref) {
   final current = ref.watch(activeHostProvider);
-  final hosts = <(HostRef, String)>[
-    (HostRef.local, appL10n.commonThisPhone),
-    for (final h in ref.watch(hostsProvider).ssh)
-      if (h.hostKeyFingerprint != null) (HostRef.ssh(h.id), hostLabel(HostKind.ssh, h.name)),
-    for (final h in ref.watch(relayAccountProvider).value?.hosts ?? <RelayHost>[])
-      if (h.trust == RelayTrust.pinned) (HostRef.relay(h.id, name: h.name), hostLabel(HostKind.relay, h.name)),
-  ];
-  return [for (final (host, label) in hosts) PetHostChoice(host, snippet(label, max: 40)!, current: host == current)];
+  return [PetHostChoice(HostRef.local, snippet(appL10n.commonThisPhone, max: 40)!, current: HostRef.local == current)];
 });
 
 /// The local Orb conversation the floating strip follows: set by a successful

@@ -135,7 +135,7 @@ Future<HostConnection> _switchToB(WidgetTester tester, ProviderContainer contain
   addTearDown(connection.client.close);
   backend.hosts[connection.client] = host;
   container.read(switchConnectionProvider.notifier).set(connection);
-  container.read(activeHostProvider.notifier).select(HostRef.ssh('pc'));
+  container.read(activeHostProvider.notifier).select(HostRef.local);
   await _settle(tester);
   return connection;
 }

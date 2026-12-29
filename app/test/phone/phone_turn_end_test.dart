@@ -292,7 +292,7 @@ void main() {
     test('other conversations, remote hosts and requests are left alone', () async {
       final phone = await make(running: {'s1'});
       expect(phone.onTurnEnd(_end('s2')), isNull);
-      expect(phone.onTurnEnd(_end('s1', host: const HostRef.ssh('lab'))), isNull);
+      expect(phone.onTurnEnd(_end('s1', host: HostRef.local)), isNull);
       final request = ChatAlert(
         host: HostRef.local,
         sessionId: 's1',

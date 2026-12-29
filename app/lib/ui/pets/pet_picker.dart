@@ -21,7 +21,7 @@ import '../../pets/pet_pack.dart';
 import '../../pets/pet_prefs.dart';
 import '../../pets/pet_signals.dart';
 import '../../pets/pet_state.dart';
-import '../bots/bot_sheets.dart' show confirmDelete;
+import '../common/confirm_delete.dart' show confirmDelete;
 import '../common/pressable.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';

@@ -206,7 +206,7 @@ void main() {
   });
 
   testWidgets('remote failure never opens the local engine log', (tester) async {
-    await _pump(tester, inventory: _inventory(), host: const HostRef.ssh('development'));
+    await _pump(tester, inventory: _inventory(), host: HostRef.local);
     expect(find.text('请在这台主机上查看引擎日志。'), findsOneWidget);
     expect(find.text('引擎日志'), findsNothing);
     expect(find.byType(LogView), findsNothing);

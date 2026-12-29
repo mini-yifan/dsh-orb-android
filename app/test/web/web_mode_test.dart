@@ -124,7 +124,7 @@ Future<ProviderContainer> _pumpHome(
       overrides: [
         ...harness.overrides,
         if (operatingSystem != null) operatingSystemProvider.overrideWithValue(operatingSystem),
-        dshWebAccessProvider.overrideWithValue(SshDshWeb(_url, 'studio')),
+        dshWebAccessProvider.overrideWithValue(const LocalDshWeb()),
       ],
     ),
   );

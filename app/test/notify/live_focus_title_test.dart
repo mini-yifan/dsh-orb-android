@@ -104,7 +104,7 @@ void main() {
   });
 
   for (final (name, host, id) in [
-    ('another host with the same id', const HostRef.ssh('lab'), 'a'),
+    ('another host with the same id', HostRef.local, 'a'),
     ('another conversation', _local, 'b'),
     ('a child while the activity targets its root', _local, 'child'),
   ]) {

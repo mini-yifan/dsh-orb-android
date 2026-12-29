@@ -234,7 +234,7 @@ Future<DiagnosticsSnapshot> collectDiagnostics(Ref ref, DateTime at, {bool inclu
     settings: settings,
     native: native,
     phone: phone,
-    connection: ref.read(connectionDiagnosticsProvider).snapshot,
+    connection: const {},
     performance: performanceDiagnostics(ref),
     voiceMode: await attempt(() => ref.read(voiceSettingsProvider.notifier).ready(), VoiceMode.auto),
     engineLog: engineLog,

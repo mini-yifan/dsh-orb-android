@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../companion/companion_voice_source.dart';
+import '../../../speech/voice_source.dart';
 import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
 import '../../orb_features.dart';
@@ -16,7 +16,6 @@ import '../../state/voice_model_state.dart';
 import '../../state/voice_settings.dart';
 import '../../state/voice_state.dart';
 import '../common/app_dialog.dart';
-import '../companion/companion_voice_page.dart';
 import '../providers/provider_widgets.dart';
 import '../speech/call/call_backdrop.dart';
 import '../shell/page_frame.dart';
@@ -149,9 +148,6 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage> {
                 tinted: false,
                 spot: SettingsIndex.entry(SettingsPageId.voiceReading),
                 value: Text(speechVoiceLabel(l10n, ref.watch(speechVoiceSettingsProvider))),
-                onTap: () =>
-                    Navigator.of(context)
-                        .push(MaterialPageRoute<void>(builder: (_) => const CompanionVoicePage(shared: true))),
               ),
             ],
           ),

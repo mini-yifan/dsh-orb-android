@@ -384,7 +384,7 @@ HostConnection fakeConnection(DshClient client, {bool local = true}) => HostConn
   client: client,
   label: local ? '本机' : '电脑 · SSH',
   isLocal: local,
-  kind: local ? HostKind.local : HostKind.ssh,
+  kind: local ? HostKind.local : HostKind.local,
 );
 
 /// What the engine settings pages need, with [host] as the active engine.

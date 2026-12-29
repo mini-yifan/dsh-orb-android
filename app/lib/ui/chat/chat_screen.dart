@@ -81,7 +81,6 @@ import '../plugins/native/composer_strip.dart' show ComposerStripSlot;
 import '../plugins/native/native_composer_bar.dart';
 import '../plugins/native/native_taps.dart' show NativeComposerHost, NativeComposerScope, runNativeAction;
 import '../plugins/seats/plugin_overlay_layer.dart';
-import '../remote/host_status.dart';
 import '../safe_mode/engine_failure_card.dart';
 import '../safe_mode/safe_mode_banner.dart';
 import '../session/session_detail_page.dart';
@@ -91,7 +90,6 @@ import '../shell/adaptive/adaptive_layout.dart' show WindowClass;
 import '../shell/drawer/folder_sheets.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
-import '../wallpaper/wallpaper_backdrop.dart';
 import '../workspace/workspace_switcher.dart' show showWorkspaceSheet;
 import '../workspace/workspaces_page.dart';
 import 'balance_widgets.dart';
@@ -1635,12 +1633,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
 
   /// The engine could not be reached: try again.
   void _reconnect() {
-    final host = ref.read(activeHostProvider);
-    if (host.kind == HostKind.local) {
-      ref.invalidate(localConnectionProvider);
-    } else {
-      ref.read(remoteConnectionProvider(host).notifier).retry();
-    }
+    ref.invalidate(localConnectionProvider);
   }
 
   void _onSuggestion(ChatSuggestion suggestion) {
@@ -1871,16 +1864,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     };
     final approval = chat?.approval;
     final question = chat?.question;
-    final remoteStatus = local ? null : watchHostStatus(ref, host, showRelayPath: true);
-    // The link and the conversation recover separately, even on the same client.
-    final linkReady = remoteStatus?.tone == StatusTone.ok;
     // The live region reads out what is waiting, or how the turn ended.
     final spoken = approval != null
         ? approvalText(approval)
         : question != null
         ? questionText(question)
         : _spoken;
-    final sessionStatus = connected && (local || linkReady)
+    final sessionStatus = connected
         ? _sessionStatus(
             remote: !local,
             streamLost: chat?.streamLost ?? false,
@@ -1896,13 +1886,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
             spoken: spoken,
           )
         : null;
-    final status = switch (remoteStatus) {
-      final remote? => HeaderStatus(
-        remote.tone,
-        remote.label,
-        spoken: linkReady && sessionStatus == null ? spoken : null,
-      ),
-      null when sessionStatus != null => sessionStatus,
+    final status = switch (sessionStatus) {
+      final s? => s,
       null when conn != null => HeaderStatus(StatusTone.ok, conn.label, spoken: spoken),
       _ => _localOfflineStatus(
         starting: starting,
@@ -1997,7 +1982,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     final headerHeight = typing ? MediaQuery.paddingOf(context).top + AppSpace.sm : ChatHeader.heightOf(context);
 
     Widget backdrop(Widget child) {
-      final framed = widget.backdrop ? WallpaperBackdrop(child: child) : child;
+      final framed = child;
       return _toTop == null ? framed : PrimaryScrollController(controller: _toTop, child: framed);
     }
 

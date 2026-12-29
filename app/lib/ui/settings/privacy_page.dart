@@ -14,7 +14,6 @@ import '../../state/engine_settings_state.dart';
 import '../engine_settings/namespace_copy.dart';
 import '../phone/phone_control_screen.dart';
 import '../engine_settings/schema_form.dart';
-import '../share_code/profile_share_sheet.dart';
 import '../shell/page_frame.dart';
 import 'credential_recovery_dialog.dart';
 import 'settings_widgets.dart';
@@ -31,12 +30,6 @@ class PrivacyPage extends ConsumerWidget {
     return AppPage.list(
       title: l10n.hubPrivacy,
       children: [
-        SettingsSection(
-          title: l10n.hubPrivacySharing,
-          children: [
-            SettingsTile(spot: Spots.shareConfig, onTap: () => unawaited(showShareProfileSheet(context))),
-          ],
-        ),
         if (ref.watch(credentialsUnreadableProvider).value ?? false)
           SettingsSection(
             title: l10n.harmonyCredentialsSection,

@@ -18,7 +18,6 @@ import '../../../state/android_features.dart';
 import '../../../state/appearance_state.dart';
 import '../../../state/settings_state.dart';
 import '../../../ui_config/ui_config.dart';
-import '../../../wallpaper/wallpaper_import.dart';
 import '../../common/expand_reveal.dart';
 import '../../common/pressable.dart';
 import '../../shell/page_frame.dart';
@@ -28,10 +27,7 @@ import '../settings_widgets.dart';
 import 'app_icon_picker.dart';
 import 'hue_slider.dart';
 import 'icon_shortcut_sheet.dart';
-import 'launch_screen_section.dart';
-import 'theme_packs_section.dart';
 import 'tile_style_picker.dart';
-import 'wallpaper_section.dart';
 
 export 'hue_slider.dart' show HueSlider;
 
@@ -85,10 +81,8 @@ class AppearancePage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final appearance = ref.watch(appearanceProvider);
-    final wallpaper = ref.watch(wallpaperAccentProvider).value;
     // A picture as a launcher shortcut: Android and HarmonyOS, not iOS.
     final pictureShortcut = ref.watch(operatingSystemProvider) != 'ios';
-    final includeThemePacks = OrbFeatures.workshop && (showThemePacks ?? ThemeRevealHost.presentIn(context));
     return AppPage.list(
       title: l10n.pluginsTheme,
       children: [
@@ -101,7 +95,6 @@ class AppearancePage extends ConsumerWidget {
           children: [
             SpotAnchor(spot: Spots.accent, child: const PalettePicker()),
             ExpandReveal(open: appearance.source == AccentSource.custom, child: const CustomAccentPanel()),
-            if (wallpaper != null) _WallpaperRow(wallpaper: wallpaper, on: appearance.source == AccentSource.wallpaper),
           ],
         ),
         SettingsSection(
@@ -115,21 +108,6 @@ class AppearancePage extends ConsumerWidget {
             if (pictureShortcut) const IconShortcutTile(),
           ],
         ),
-        SettingsSection(
-          title: l10n.launchScreenTitle,
-          footer: Text(l10n.launchFooter),
-          children: [SpotAnchor(spot: Spots.launchScreen, child: const LaunchScreenSection())],
-        ),
-        SettingsSection(
-          title: l10n.wallpaperTitle,
-          footer: Text(WallpaperImport.videosHere ? l10n.wallpaperFooterMedia : l10n.wallpaperFooter),
-          children: [SpotAnchor(spot: Spots.wallpaper, child: const WallpaperSection())],
-        ),
-        if (includeThemePacks)
-          SettingsSection(
-            title: AppLocale.isEnglish ? 'Theme Packs & Workshop' : '主题包与创意工坊',
-            children: const [ThemePacksSection()],
-          ),
       ],
     );
   }

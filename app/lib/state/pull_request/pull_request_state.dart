@@ -18,20 +18,11 @@ import 'package:http/http.dart' as http;
 
 import '../connection_state.dart';
 import '../sessions_state.dart';
-import '../workshop_account_state.dart';
 import 'github_pulls.dart';
 import 'workspace_git.dart';
 
 export 'github_pulls.dart';
 export 'workspace_git.dart' show GitHubRepo, WorkspaceGit;
-
-const pullRequestAccountKey = 'github.pulls.account.v1';
-
-/// Signed in to read private repositories' pull requests (and 5000 requests an
-/// hour instead of 60). Optional: nothing asks for it until a repository needs it.
-final pullRequestAccountProvider = NotifierProvider<WorkshopAccountController, WorkshopAccountState>(
-  () => WorkshopAccountController(storageKey: pullRequestAccountKey, scope: 'repo'),
-);
 
 final gitHubHttpClientProvider = Provider<http.Client>((ref) {
   final client = http.Client();
@@ -39,15 +30,10 @@ final gitHubHttpClientProvider = Provider<http.Client>((ref) {
   return client;
 });
 
-/// One client per token, so an answer cached for one never answers for the other.
-final gitHubPullsProvider = Provider<GitHubPulls>((ref) {
-  final token = ref.watch(pullRequestAccountProvider.select((s) => s.credential?.token));
-  return GitHubPulls(ref.watch(gitHubHttpClientProvider), token: token);
-});
+final gitHubPullsProvider = Provider<GitHubPulls>((ref) => GitHubPulls(ref.watch(gitHubHttpClientProvider)));
 
-/// Between ticks: an open PR costs up to five requests a read, so without an
-/// account (60 an hour) it is read every five minutes.
-const _signedInEvery = Duration(minutes: 1);
+/// Between ticks: anonymous GitHub quota is 60/hr, so read every five minutes.
+const _signedInEvery = Duration(minutes: 5);
 const _anonymousEvery = Duration(minutes: 5);
 
 /// A merged or closed PR rarely changes again, nor does a folder that is not a
@@ -99,8 +85,6 @@ class PullRequestController extends Notifier<PullRequestLookup> {
     final client = ref.watch(activeConnectionProvider.select((c) => c.value?.client));
     final cwd = ref.watch(sessionsProvider.select((s) => _summary(s.value)?.cwd));
     ref.watch(gitHubPullsProvider);
-    // Asked once the stored account is back, not once without it and again with it.
-    final restoring = ref.watch(pullRequestAccountProvider.select((s) => s.phase == WorkshopAccountPhase.restoring));
     ref.listen(sessionsProvider.select((s) => _summary(s.value)?.running ?? false), (was, now) {
       if (was == true && !now) unawaited(refresh());
     });
@@ -122,7 +106,6 @@ class PullRequestController extends Notifier<PullRequestLookup> {
     _cwd = cwd;
     if (client == null || cwd == null || cwd.isEmpty) return _kept = const PullRequestLookup();
     final shown = (same ? _kept?.checkingAgain() : null) ?? const PullRequestLookup(checking: true);
-    if (restoring) return _kept = shown;
     scheduleMicrotask(() {
       if (generation == _generation) unawaited(refresh());
     });
@@ -153,7 +136,6 @@ class PullRequestController extends Notifier<PullRequestLookup> {
     final generation = _generation;
     final client = _client, cwd = _cwd;
     if (client == null || cwd == null || cwd.isEmpty || client.mux.state != DshConnectionState.connected) return;
-    if (ref.read(pullRequestAccountProvider).phase == WorkshopAccountPhase.restoring) return;
     // A backgrounded App asks again when it comes back (onResume).
     final lifecycle = WidgetsBinding.instance.lifecycleState;
     if (lifecycle != null && lifecycle != AppLifecycleState.resumed) return;
@@ -186,9 +168,6 @@ class PullRequestController extends Notifier<PullRequestLookup> {
       _show(PullRequestLookup(git: git, pull: pull));
     } on GitHubException catch (error) {
       if (stale()) return;
-      if (error.failure == GitHubFailure.unauthorized) {
-        unawaited(ref.read(pullRequestAccountProvider.notifier).markInvalid());
-      }
       _show(
         PullRequestLookup(
           git: git,

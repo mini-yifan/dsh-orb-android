@@ -68,7 +68,7 @@ class _ActiveHost extends ActiveHostController {
   @override
   HostRef build() => HostRef.local;
 
-  void switchHost() => state = const HostRef.ssh('next-host');
+  void switchHost() => state = HostRef.local;
 }
 
 class _Settings extends SettingsController {

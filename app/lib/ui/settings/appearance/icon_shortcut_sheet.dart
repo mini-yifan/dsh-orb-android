@@ -23,7 +23,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../l10n/l10n.dart';
-import '../../../launch/launch_import.dart' show edgeColour;
 import '../../../plugins/native/native_effects.dart';
 import '../../../plugins/native/native_file_platform.dart';
 import '../../../state/app_icon_state.dart';
@@ -189,6 +188,29 @@ class _IconShortcutSheetState extends ConsumerState<IconShortcutSheet> {
     } catch (_) {
       return (null, const Color(0xFFFFFFFF));
     }
+  }
+
+  static (int?, bool) edgeColour(Uint8List rgba, int w, int h) {
+    var r = 0, g = 0, b = 0, n = 0, all = 0;
+    void take(int x, int y) {
+      final i = (y * w + x) * 4;
+      all++;
+      if (rgba[i + 3] < 230) return;
+      r += rgba[i];
+      g += rgba[i + 1];
+      b += rgba[i + 2];
+      n++;
+    }
+    for (var x = 0; x < w; x++) {
+      take(x, 0);
+      if (h > 1) take(x, h - 1);
+    }
+    for (var y = 1; y < h - 1; y++) {
+      take(0, y);
+      if (w > 1) take(w - 1, y);
+    }
+    if (all == 0 || n < all * 0.6) return (null, true);
+    return (0xFF000000 | ((r ~/ n) << 16) | ((g ~/ n) << 8) | (b ~/ n), false);
   }
 
   static Future<ui.Image> _shrink(ui.Image image, int side) {

@@ -16,7 +16,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../chat/support/composer_fakes.dart' show FakeVoiceBridge;
 import '../chat/support/harness.dart';
-import '../phone/support.dart' show FixedActiveHost, FixedHosts;
+import '../phone/support.dart' show FixedActiveHost;
 
 void main() {
   setUpAll(loadTestFonts);
@@ -60,7 +60,6 @@ void main() {
           overrides: [
             operatingSystemProvider.overrideWithValue(os),
             activeHostProvider.overrideWith(() => FixedActiveHost(host)),
-            hostsProvider.overrideWith(FixedHosts.new),
             voiceBridgeProvider.overrideWithValue(
               FakeVoiceBridge(caps: VoiceCapabilities(recognizer: true, recorder: true, languages: languages)),
             ),
@@ -112,12 +111,6 @@ void main() {
       expect(find.byType(VoiceModelCard), findsNothing);
       expect(find.text(zh.harmonyVoiceLocalLine), findsOneWidget);
       expect(find.byKey(const ValueKey('voice-mode-system')), findsOneWidget);
-    });
-
-    testWidgets('a remote host keeps it: its recognizer is that host\'s', (tester) async {
-      await page(tester, 'ohos', host: const HostRef.ssh('pc'));
-      expect(find.byKey(engine), findsOneWidget);
-      expect(find.text(zh.harmonyVoiceLocalLine), findsNothing);
     });
 
     testWidgets('on Android: as ever', (tester) async {

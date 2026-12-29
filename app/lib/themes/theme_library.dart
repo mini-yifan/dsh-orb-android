@@ -14,9 +14,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../pets/pet_pack_validator.dart' show PetArchive, PetValidationException, decodePetJson, petArchiveByteCap;
-import '../workshop/workshop_export.dart';
-import '../workshop/workshop_models.dart';
-import '../workshop/workshop_receipt.dart';
 import 'theme_pack.dart';
 import 'theme_pack_validator.dart';
 
@@ -114,16 +111,9 @@ final themeLoadedFontsProvider = FutureProvider.family<Map<String, String>, Stri
 });
 
 class ThemeLibrary {
-  ThemeLibrary(this._root) : _readWorkshopReceipt = WorkshopReceipt.read;
-
-  @visibleForTesting
-  ThemeLibrary.withWorkshopReceiptReader(
-    this._root, {
-    required Future<WorkshopReceipt?> Function(Directory) readReceipt,
-  }) : _readWorkshopReceipt = readReceipt;
+  ThemeLibrary(this._root);
 
   final Future<Directory> Function() _root;
-  final Future<WorkshopReceipt?> Function(Directory) _readWorkshopReceipt;
 
   Future<void> _queue = Future.value();
 
@@ -140,7 +130,7 @@ class ThemeLibrary {
     try {
       root = await _root();
     } on Object catch (error) {
-      if (error is FileSystemException || error is WorkshopException) rethrow;
+      if (error is FileSystemException) rethrow;
       return const <ThemePack>[];
     }
     await _tidy(root);
@@ -171,7 +161,6 @@ class ThemeLibrary {
 
   Future<({String id, bool replaced})> install(
     File zip, {
-    WorkshopReceipt? workshop,
     bool replaceExisting = false,
   }) => _exclusive(() async {
     final root = await _root();
@@ -182,8 +171,6 @@ class ThemeLibrary {
         zip.path,
         root.path,
         DateTime.now().microsecondsSinceEpoch,
-        workshop == null ? null : jsonEncode(workshop.toJson()),
-        replaceExisting,
       ),
     );
     ThemeFonts.instance.forget(id);
@@ -262,131 +249,11 @@ class ThemeLibrary {
     }
   });
 
-  Future<WorkshopReceipt?> workshopReceipt(String id) => _exclusive(() async {
-    if (!isUserThemeId(id) || !_plainThemeFolderId.hasMatch(id)) {
-      workshopInvalid('workshop_install_record');
-    }
-    final root = await _root();
-    await _tidy(root);
-    final receipt = await WorkshopReceipt.read(Directory('${root.path}/$id'));
-    if (receipt != null && (receipt.kind != 'theme' || userThemeIdFor(receipt.id) != id)) {
-      workshopInvalid('workshop_install_record');
-    }
-    return receipt;
-  });
-
-  Future<Map<String, ({WorkshopReceipt? receipt, String? issue})>> workshopReceipts() =>
-      _exclusive(() async {
-        final Directory root;
-        try {
-          root = await _root();
-        } on Object catch (error) {
-          if (error is FileSystemException || error is WorkshopException) rethrow;
-          return const {};
-        }
-        await _tidy(root);
-        if (!await root.exists()) return const {};
-        final found = <String, ({WorkshopReceipt? receipt, String? issue})>{};
-        await for (final dir in root.list(followLinks: false)) {
-          if (dir is! Directory) continue;
-          final id = _nameOf(dir);
-          if (!isUserThemeId(id) || !_plainThemeFolderId.hasMatch(id)) continue;
-          WorkshopReceipt? receipt;
-          try {
-            receipt = await _readWorkshopReceipt(dir);
-            if (receipt == null) continue;
-            if (receipt.kind != 'theme' || userThemeIdFor(receipt.id) != id) {
-              workshopInvalid('workshop_install_record');
-            }
-          } on FileSystemException {
-            found[id] = (receipt: null, issue: 'workshop_storage');
-            continue;
-          } on WorkshopException {
-            found[id] = (receipt: null, issue: 'workshop_install_record');
-            continue;
-          }
-          try {
-            await _load(root, id);
-            found[id] = (receipt: receipt, issue: null);
-          } on FileSystemException {
-            found[id] = (receipt: receipt, issue: 'workshop_storage');
-          } on FormatException {
-            found[id] = (receipt: receipt, issue: 'workshop_theme_bad_pack');
-          } on ThemeImportException {
-            found[id] = (receipt: receipt, issue: 'workshop_theme_bad_pack');
-          }
-        }
-        return found;
-      });
-
-  Future<File> exportZip(
-    String id,
-    File destination, {
-    String? publicId,
-    String? author,
-    String? license,
-    String? source,
-  }) => _exclusive(() async {
-    final builtIn = ThemePack.builtInById(id);
-    final root = await _root();
-    await _tidy(root);
-    final target = await workshopExportTarget(destination);
-    final output = target.path;
-    final home = await root.exists()
-        ? await root.resolveSymbolicLinks()
-        : root.absolute.uri.normalizePath().toFilePath();
-    final prefix = home.endsWith(Platform.pathSeparator) ? home : '$home${Platform.pathSeparator}';
-    if (output == home || output.startsWith(prefix)) {
-      throw const ThemeImportException(ThemeImportProblem.storage);
-    }
-    if (builtIn != null) {
-      await workshopCommitExport(target, (staging) async {
-        final json = {
-          ...builtIn.toJson(),
-          'id': publicId ?? builtIn.publicId,
-          'author': ?author,
-          'license': ?license,
-          'source': ?source,
-        };
-        final checked = ThemePackValidator.validateParts(json, const {});
-        final archive = Archive()
-          ..add(ArchiveFile.bytes('theme.json', utf8.encode(jsonEncode(checked.json))));
-        final bytes = Uint8List.fromList(ZipEncoder().encode(archive));
-        ThemePackValidator.validateArchive(bytes);
-        await staging.writeAsBytes(bytes, flush: true);
-      });
-      return destination;
-    }
-    if (!isUserThemeId(id) || !_plainThemeFolderId.hasMatch(id)) {
-      throw const ThemeImportException(ThemeImportProblem.noPack);
-    }
-    await workshopCommitExport(
-      target,
-      (staging) => compute(
-        _exportThemePack,
-        (
-          '${root.path}/$id',
-          staging.path,
-          <String, String>{
-            'id': publicId ?? publicThemeIdFor(id),
-            'author': ?author,
-            'license': ?license,
-            'source': ?source,
-          },
-        ),
-      ),
-    );
-    return destination;
-  });
-
-  Future<void> remove(String id, {WorkshopReceipt? expectedWorkshop}) async {
+  Future<void> remove(String id) async {
     if (!isUserThemeId(id) || !_plainThemeFolderId.hasMatch(id)) return;
     await _exclusive(() async {
       final root = await _root();
       if (!await root.exists()) return;
-      if (expectedWorkshop != null) {
-        await workshopCheckRemoval(Directory('${root.path}/$id'), expectedWorkshop);
-      }
       final going = await root
           .list(followLinks: false)
           .where((e) => e is Directory && _backupThemeName.firstMatch(_nameOf(e))?[2] == id)
@@ -556,9 +423,9 @@ ThemeImportException _mapValidationProblem(ThemeValidationException error) {
 }
 
 Future<({String id, String? backup})> _installThemeArchive(
-  (String, String, int, String?, bool) args,
+  (String, String, int) args,
 ) async {
-  final (zipPath, rootPath, stamp, receiptJson, replaceExisting) = args;
+  final (zipPath, rootPath, stamp) = args;
   final staging = Directory('$rootPath/.staging-$stamp');
   try {
     final bytes = await _readArchiveBytes(File(zipPath));
@@ -568,29 +435,13 @@ Future<({String id, String? backup})> _installThemeArchive(
     }
     final validated = ThemePackValidator.validateThemeArchive(archive);
     final pack = validated.pack;
-    if (receiptJson != null) {
-      final receipt = WorkshopReceipt.fromJson(jsonDecode(receiptJson));
-      if (receipt.kind != 'theme' || receipt.id != pack.id) {
-        throw const ThemeImportException(ThemeImportProblem.badPack, 'workshop_identity');
-      }
-    }
     final id = userThemeIdFor(pack.id);
     await staging.create(recursive: true);
     for (final entry in validated.assets.entries) {
       await File('${staging.path}/${entry.key}').writeAsBytes(entry.value, flush: true);
     }
     await File('${staging.path}/theme.json').writeAsString(jsonEncode(validated.json), flush: true);
-    if (receiptJson != null) {
-      await File('${staging.path}/$workshopReceiptName').writeAsString(receiptJson, flush: true);
-    }
     final live = Directory('$rootPath/$id');
-    if (receiptJson != null) {
-      await workshopCheckReplacement(
-        live,
-        WorkshopReceipt.fromJson(jsonDecode(receiptJson)),
-        replaceExisting: replaceExisting,
-      );
-    }
     final old = Directory('$rootPath/.old-$stamp-$id');
     final replaced = await live.exists();
     if (replaced) await live.rename(old.path);

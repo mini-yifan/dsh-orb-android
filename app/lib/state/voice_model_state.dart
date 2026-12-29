@@ -22,7 +22,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../diagnostics/diagnostics_channel.dart';
-import '../share_code/guest_fs.dart';
+import '../runtime/guest_fs.dart';
 import '../voice/voice_model_assets.dart';
 import '../voice/voice_model_download.dart';
 import 'connection_state.dart';

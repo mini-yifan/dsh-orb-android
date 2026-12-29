@@ -49,7 +49,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('「天气」有风险特征'), findsOneWidget);
       if (mode == 'other' || mode == 'roundtrip') {
-        c.read(activeHostProvider.notifier).select(HostRef.ssh('fake-host'));
+        c.read(activeHostProvider.notifier).select(HostRef.local);
         if (mode == 'roundtrip') c.read(activeHostProvider.notifier).select(HostRef.local);
         await tester.pump();
       }

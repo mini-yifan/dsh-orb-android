@@ -16,7 +16,7 @@ import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/services.dart' show TextEditingValue;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../share_code/guest_fs.dart';
+import '../runtime/guest_fs.dart';
 import 'connection_state.dart';
 import 'hosts_state.dart';
 import 'sessions_state.dart';

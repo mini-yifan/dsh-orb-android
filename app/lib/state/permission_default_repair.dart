@@ -15,7 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:yaml/yaml.dart';
 
 import '../runtime/runtime_state.dart';
-import '../share_code/guest_fs.dart';
+import '../runtime/guest_fs.dart';
 import 'engine_control.dart';
 
 /// The main profile's settings layer, where DSH's settings forms write.

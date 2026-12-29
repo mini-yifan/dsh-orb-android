@@ -1315,12 +1315,6 @@ final _rows = <SettingSpot>[
   Spots.petQuiet,
   Spots.petOutsideApp,
   Spots.petDisplayWhen,
-  if (OrbFeatures.companionFullAndFloat) ...[
-    Spots.petOverlayShows,
-    Spots.petOverlayFraming,
-  ],
-  if (OrbFeatures.aiPetMaker) Spots.petMake,
-  if (OrbFeatures.workshop) Spots.workshop,
   Spots.uiMode,
   Spots.hardwareEnterSends,
   Spots.chatSuggestions,

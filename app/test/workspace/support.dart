@@ -299,7 +299,7 @@ HostConnection workspaceHost(FakeWorkspaceHost carrier, {bool local = true, Stri
       client: DshClient.withCarrier(carrier),
       label: local ? '本机' : '电脑',
       isLocal: local,
-      kind: local ? HostKind.local : HostKind.ssh,
+      kind: HostKind.local,
       hostId: local ? null : 'pc',
       workingDirectory: workingDirectory,
     );

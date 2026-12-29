@@ -480,20 +480,3 @@ class FixedActiveHost extends ActiveHostController {
   @override
   HostRef build() => host;
 }
-
-class FixedHosts extends HostsController {
-  @override
-  HostsState build() => const HostsState(
-    loaded: true,
-    ssh: [
-      SshHostConfig(
-        id: 'lab',
-        name: '实验室服务器',
-        host: 'lab.example.com',
-        port: 22,
-        user: 'root',
-        auth: SshAuthMethod.privateKey,
-      ),
-    ],
-  );
-}

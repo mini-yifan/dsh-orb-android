@@ -94,7 +94,7 @@ List<SeatItem> planFor(
 }) => SlotAdapterRegistry.standard().plan(
   slot,
   [occupantFor(slot, ns: ns)],
-  SeatContext(host: const HostRef.ssh('factory-host'), placement: placement, webAvailable: reachable),
+  SeatContext(host: HostRef.local, placement: placement, webAvailable: reachable),
   inventory: inventoryFor(settings),
   budget: islands ? const OpenIslandBudget() : const NoIslandBudget(),
   overrides: SeatOverrides.none,

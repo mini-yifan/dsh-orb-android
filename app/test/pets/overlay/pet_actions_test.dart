@@ -166,7 +166,7 @@ void main() {
   });
 
   test('orbTarget switches a remote active host back to this phone', () async {
-    container.read(activeHostProvider.notifier).select(const HostRef.ssh('other'));
+    container.read(activeHostProvider.notifier).select(HostRef.local);
     final target = await actions.handle(const MethodCall('askTarget', {'fresh': false, 'orb': true})) as Map;
     expect(container.read(activeHostProvider), HostRef.local);
     expect(target['shot'], true);
@@ -265,7 +265,7 @@ void main() {
     client.testMux.current = const MuxGeneration(2, 'another', '/tmp');
     expect((await send(target))['problem'], isNotEmpty);
     target = await offer();
-    container.read(activeHostProvider.notifier).select(const HostRef.ssh('other'));
+    container.read(activeHostProvider.notifier).select(HostRef.local);
     expect((await send(target))['problem'], isNotEmpty);
     expect(client.prompts, isEmpty);
   });
@@ -275,7 +275,7 @@ void main() {
     final target = await offer();
     final pending = send(target, fresh: true);
     await Future<void>.delayed(Duration.zero);
-    container.read(activeHostProvider.notifier).select(const HostRef.ssh('other'));
+    container.read(activeHostProvider.notifier).select(HostRef.local);
     sessions.creation!.complete('created');
     expect((await pending)['problem'], isNotEmpty);
     expect(client.prompts, isEmpty);

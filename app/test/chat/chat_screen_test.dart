@@ -4,7 +4,7 @@ import 'dart:io';
 import 'dart:ui' show SemanticsAction;
 
 import 'package:dsh_app/l10n/l10n.dart';
-import 'package:dsh_app/remote/link_status.dart' show RelayPath;
+import 'package:dsh_app/state/link_status.dart' show RelayPath;
 import 'package:dsh_app/runtime/runtime_bridge.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/state/attachments.dart';
@@ -49,7 +49,7 @@ ScrollPosition listPosition(WidgetTester tester) =>
     tester.widget<CustomScrollView>(find.byType(CustomScrollView)).controller!.position;
 
 class _RemoteHost extends ActiveHostController {
-  static const host = HostRef.relay('workstation');
+  static const host = HostRef.local;
 
   @override
   HostRef build() => host;

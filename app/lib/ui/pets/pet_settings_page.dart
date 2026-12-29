@@ -23,7 +23,6 @@ import '../common/expand_reveal.dart';
 import '../settings/settings_widgets.dart';
 import '../theme/app_icons.dart';
 import '../shell/page_frame.dart';
-import '../workshop/workshop_screen.dart';
 import 'overlay_settings_tile.dart';
 import 'pet_custom_size.dart';
 import 'pet_picker.dart';
@@ -73,34 +72,6 @@ class PetSettingsPage extends ConsumerWidget {
           footer: Text(_source(l10n, prefs.packId, ref.watch(petPackProvider(prefs.packId)).value)),
           children: const [PetPicker(importable: true)],
         ),
-        // 自己带来的素材：交给新对话里的 AI，用 pet-theme 技能转成宠物包.
-        if (OrbFeatures.aiPetMaker)
-          SettingsSection(
-            children: [
-              SettingsTile(
-                spot: Spots.petMake,
-                icon: AppIcons.skill,
-                title: l10n.botsPetMake,
-                subtitle: l10n.botsPetMakeSubtitle,
-                onTap: () => _makePet(context),
-              ),
-            ],
-          ),
-        // 创意工坊: pets other people made. Only where this build has one to open.
-        if (OrbFeatures.workshop && ref.watch(workshopAvailableProvider))
-          SettingsSection(
-            children: [
-              SettingsTile(
-                spot: Spots.workshop,
-                icon: AppIcons.workshop,
-                tinted: false,
-                subtitle: l10n.workshopEntrySubtitle,
-                onTap: () => unawaited(
-                  Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const WorkshopScreen())),
-                ),
-              ),
-            ],
-          ),
         ExpandReveal(
           open: prefs.enabled,
           child: Column(

@@ -111,11 +111,7 @@ class DiagnosticsPublisher {
 }
 
 final diagnosticsPublisherProvider = Provider<DiagnosticsPublisher>((ref) {
-  final connection = ref.watch(connectionDiagnosticsProvider);
-  (Object?, Object?) key() {
-    final snapshot = connection.snapshot;
-    return (snapshot['host'], snapshot['state']);
-  }
+  (Object?, Object?) key() => ('local', 'managed');
 
   (Object?, Object?)? requested;
   var engineRun = Object();
@@ -162,14 +158,8 @@ final diagnosticsPublisherProvider = Provider<DiagnosticsPublisher>((ref) {
         .ignore();
   }
 
-  final changes = connection.changes.listen((_) {
-    // A provider rebuild clears its old observation before recording the new
-    // one. Let that zero-delay refresh finish before comparing stable states.
-    refresh ??= Timer(Duration.zero, refreshObserved);
-  });
   ref.onDispose(() {
     refresh?.cancel();
-    unawaited(changes.cancel());
     DiagnosticsPublisher.channel.setMethodCallHandler(null);
     publisher.dispose();
   });

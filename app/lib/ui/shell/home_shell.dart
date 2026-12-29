@@ -20,7 +20,6 @@ import '../../state/android_features.dart';
 import '../../state/drawer_view_state.dart' show drawerSelectionProvider;
 import '../../state/quick_panel_state.dart';
 import '../../state/sessions_state.dart' show currentSessionProvider;
-import '../bots/bot_alerts.dart';
 import '../chat/chat_screen.dart';
 import '../chat/composer_toast.dart' show composerToastGap;
 import '../engine/engine_screen.dart';
@@ -35,16 +34,12 @@ import '../plugins/plugins_screen.dart';
 import '../pets/pet_settings_page.dart';
 import '../phone/phone_stop_watcher.dart';
 import '../phone/system_actions_host.dart';
-import '../remote/host_switcher.dart' show showHostSheet;
-import '../remote/remote_screen.dart';
 import '../safe_mode/safe_mode_notice_listener.dart';
 import '../session/session_detail_page.dart';
 import '../settings/search/settings_search_page.dart';
 import '../settings/settings_screen.dart';
-import '../share_code/share_code_host.dart';
 import '../theme/theme.dart';
 import '../update/update_launch_check.dart';
-import '../wallpaper/wallpaper_backdrop.dart';
 import '../web/dsh_web_launcher.dart';
 import 'adaptive/adaptive_layout.dart';
 import 'adaptive/adaptive_rail.dart';
@@ -235,7 +230,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
     final page = switch (destination) {
       // The active host's DSH Web, as every other 网页版 entry opens it.
       DrawerDestination.web => null,
-      DrawerDestination.remote => const RemoteScreen(),
+      DrawerDestination.remote => const EngineScreen(),
       DrawerDestination.plugins => const PluginsScreen(),
       DrawerDestination.engine => const EngineScreen(),
       DrawerDestination.settings => const SettingsScreen(),
@@ -333,8 +328,8 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
           },
           child: AnnotatedRegion<SystemUiOverlayStyle>(
             value: dshSystemOverlay(Theme.of(context).brightness),
-            // 首页 / 对话 and the drawer: the custom wallpaper when one is in use.
-            child: WallpaperBackdrop(
+            // 首页 / 对话 and the drawer.
+            child: AppBackdrop(
               child: _DrawerNoticeTheme(
                 drawer: _drawer,
                 identityBar: _identityBar,
@@ -367,12 +362,8 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
                       if (OrbFeatures.speech) const VoiceModelHost(),
                       // App links / shared files: routes them to their feature (draws nothing).
                       const LinkHost(),
-                      // Share codes (分享码): registers its links and files with the router.
-                      const ShareCodeHost(),
                       // Share sheet, launcher shortcuts, the tile: into the chat (draws nothing).
                       SystemEntryHost(onReveal: _revealChat),
-                      // DS Bot: keeps its feed and notifications alive with the shell.
-                      const BotAlertsHost(),
                       ExcludeSemantics(
                         excluding: _open || _quickPanelOpen,
                         child: _SideParallax(
@@ -403,8 +394,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
                               onMenu: _onMenu,
                               menuTooltip: AdaptiveChrome.menuTooltipFor(layout),
                               onSearch: _search,
-                              onHost: () =>
-                                  showHostSheet(context, onManage: () => _openDestination(DrawerDestination.remote)),
+                              onHost: () => _openDestination(DrawerDestination.engine),
                               onWeb: () => _openDestination(DrawerDestination.web),
                               onSettings: () => _openDestination(DrawerDestination.settings),
                             ),

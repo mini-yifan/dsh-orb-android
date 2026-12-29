@@ -7,8 +7,9 @@ import 'dart:typed_data';
 
 import '../pets/pet_name_alias.dart';
 import '../pets/pet_pack_validator.dart';
-import '../workshop/workshop_models.dart' show workshopLicenses;
 import 'theme_pack.dart';
+
+const _packLicenses = {'MIT', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', 'CC0-1.0', 'CC-BY-4.0', 'CC-BY-SA-4.0', 'ISC'};
 
 const themeJsonCap = 128 * 1024;
 const themeImageByteCap = 8 * 1024 * 1024;
@@ -184,7 +185,7 @@ class ThemePackValidator {
 
     if (market) {
       _need(
-        pack.author != null && pack.license != null && workshopLicenses.contains(pack.license) && pack.source != null,
+        pack.author != null && pack.license != null && _packLicenses.contains(pack.license) && pack.source != null,
         'theme-metadata',
       );
     }

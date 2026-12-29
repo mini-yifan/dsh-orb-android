@@ -9,41 +9,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
-import '../../share_code/conversation_redact.dart' show redactText;
-import '../../share_code/plugin_share.dart' show marketPluginShareWebLink;
 import '../../state/artifact_files.dart';
 import '../../state/artifacts.dart';
 import '../../state/chat_state.dart';
 import '../../state/plugins_state.dart' show MarketEntry;
 import '../../state/sessions_state.dart';
 import '../chat/render/code_block.dart' show languageForPath;
-import '../replay/replay_scope.dart';
 import '../session/workspace_files.dart' show formatBytes;
+import 'conversation_redact.dart' show redactText;
 import 'share_content.dart';
 import 'share_panel.dart';
 
-/// 「分享」 on a reply: the panel at 「这条回复」. A reply in a replayed
-/// conversation shares from the replay, not from the chat that happens to be
-/// open.
+/// 「分享」 on a reply: the panel at 「这条回复」.
 Future<void> shareReply(BuildContext context, AssistantChatItem reply) async {
-  if (ReplayScope.maybeOf(context) case final replay?) {
-    final end = replay.frames.end;
-    final state = ChatState(
-      items: end.items,
-      turns: end.turns,
-      commands: end.commands,
-      title: replay.share.title,
-      loading: false,
-    );
-    final done = end.items.whereType<AssistantChatItem>().where((r) => r.id == reply.id).firstOrNull ?? reply;
-    final source = ReplaySource(
-      share: replay.share,
-      state: state,
-      assets: replay.assets,
-      container: ProviderScope.containerOf(context, listen: false),
-    );
-    return showSharePanel(context, ConversationSubject(replay: source, reply: done));
-  }
   final sessionId = ProviderScope.containerOf(context, listen: false).read(currentSessionProvider);
   if (sessionId == null) return;
   return showSharePanel(context, ConversationSubject(sessionId: sessionId, reply: reply));
@@ -136,7 +114,7 @@ ShareContent pluginCardContent(BuildContext context, MarketEntry entry, {String?
     // plugin, usually too long to scan at the card's size: the card then goes
     // without a QR code (ShareCard.qrFor); the text shared with it carries the
     // install command and the plugin page.
-    link: webLink ?? marketPluginShareWebLink(plugin) ?? dshGoProjectUrl,
+    link: webLink ?? dshGoProjectUrl,
     blocks: [
       SharePlugin(
         name: plugin.name,

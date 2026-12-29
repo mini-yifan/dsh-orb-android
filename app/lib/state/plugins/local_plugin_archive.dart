@@ -4,7 +4,7 @@ import 'dart:isolate';
 
 import 'package:archive/archive_io.dart';
 
-import '../../share_code/guest_fs.dart';
+import '../../runtime/guest_fs.dart';
 
 enum LocalPluginArchiveProblem implements Exception { invalid, tooLarge }
 

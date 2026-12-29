@@ -9,7 +9,6 @@ import io.github.ccch1mneyyy.dsh_app.files.FilesPlugin
 import io.github.ccch1mneyyy.dsh_app.links.LinksPlugin
 import io.github.ccch1mneyyy.dsh_app.notify.NotifyPlugin
 import io.github.ccch1mneyyy.dsh_app.phone.PhonePlugin
-import io.github.ccch1mneyyy.dsh_app.remote.RemoteBackgroundService
 import io.github.ccch1mneyyy.dsh_app.runtime.RuntimePlugin
 import io.github.ccch1mneyyy.dsh_app.share.SharePlugin
 import io.github.ccch1mneyyy.dsh_app.shortcuts.ShortcutsPlugin
@@ -48,40 +47,9 @@ object DshFlutterEngine {
             engine.plugins.add(io.github.ccch1mneyyy.dsh_app.nativemedia.NativeMediaPlugin())
             engine.plugins.add(io.github.ccch1mneyyy.dsh_app.nativefiles.NativeFilesPlugin())
             engine.plugins.add(io.github.ccch1mneyyy.dsh_app.web.WebFilesPlugin())
-            engine.plugins.add(io.github.ccch1mneyyy.dsh_app.launch.LaunchPlugin())
-            engine.plugins.add(io.github.ccch1mneyyy.dsh_app.launch.LaunchClipPlugin())
             engine.plugins.add(io.github.ccch1mneyyy.dsh_app.icons.PictureShortcutPlugin())
             engine.plugins.add(io.github.ccch1mneyyy.dsh_app.usage.UsagePlugin())
-            engine.plugins.add(io.github.ccch1mneyyy.dsh_app.companion.CompanionVoicePlugin())
             engine.plugins.add(io.github.ccch1mneyyy.dsh_app.speech.SpeechPlugin())
-            engine.plugins.add(io.github.ccch1mneyyy.dsh_app.companion.CompanionWidgetPlugin())
-            engine.plugins.add(io.github.ccch1mneyyy.dsh_app.companion.CompanionReminderPlugin())
-            engine.plugins.add(io.github.ccch1mneyyy.dsh_app.companion.CompanionMapPlugin())
-            engine.plugins.add(io.github.ccch1mneyyy.dsh_app.companion.CompanionEmbeddingPlugin())
-            engine.plugins.add(io.github.ccch1mneyyy.dsh_app.companion.CompanionNoticesPlugin())
-            engine.plugins.add(io.github.ccch1mneyyy.dsh_app.companion.CompanionAlwaysOnPlugin())
-            // A disconnect can arrive after MainActivity has detached from this cached engine.
-            MethodChannel(
-                engine.dartExecutor.binaryMessenger, "io.github.ccch1mneyyy.dsh_app/remote_background",
-            ).setMethodCallHandler { call, result ->
-                when (call.method) {
-                    "requestRemoteLocation" -> runtime.requestRemoteLocation(result)
-                    "setRemoteActive", "setRemoteAudio", "setRemoteLocation" -> {
-                        val enabled = call.arguments as? Boolean
-                        if (enabled == null) {
-                            result.error("bad_args", "Expected a boolean", null)
-                        } else {
-                            when (call.method) {
-                                "setRemoteActive" -> RemoteBackgroundService.setRemoteActive(appContext, enabled)
-                                "setRemoteAudio" -> RemoteBackgroundService.setRemoteAudio(enabled)
-                                "setRemoteLocation" -> RemoteBackgroundService.setRemoteLocation(enabled)
-                            }
-                            result.success(null)
-                        }
-                    }
-                    else -> result.notImplemented()
-                }
-            }
             engine.dartExecutor.executeDartEntrypoint(DartExecutor.DartEntrypoint.createDefault())
             cache.put(ENGINE_ID, engine)
         }

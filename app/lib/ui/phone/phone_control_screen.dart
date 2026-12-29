@@ -38,8 +38,6 @@ import 'a11y_restore_sheet.dart';
 import 'always_allow_page.dart';
 import 'app_rules_page.dart';
 import 'dnd_mode_page.dart';
-import 'ios_pet_pip_section.dart';
-import 'ios_phone_link_section.dart';
 import 'phone_disclosure_sheet.dart';
 import 'phone_background_guide.dart';
 import 'phone_unlock_page.dart';
@@ -614,7 +612,6 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen> {
     return AppPage.list(
       title: l10n.phoneControlTitle,
       children: [
-        const PhoneLinkClipboardCard(),
         OverviewCard(
           margin: const EdgeInsets.symmetric(horizontal: 16),
           leading: const FeatureTile(FeatureKind.phone, size: OverviewCard.avatarSize),
@@ -632,37 +629,20 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen> {
           ),
         ),
         const SizedBox(height: 24),
-        if (link == null) ...[
-          // A build without the on-device connection: the runner alone.
-          ListPageCard(
-            title: l10n.phoneIosServiceTitle,
-            children: [
-              ListPageRow(
-                icon: AppIcons.phoneControl,
-                title: l10n.phoneIosServiceTitle,
-                subtitle: l10n.phoneIosServiceHint,
-                subtitleMaxLines: 4,
-              ),
-              returnRow,
-              ?taskRow,
-            ],
-          ),
-          PageFootnote(l10n.phoneIosSetupHint),
-        ] else ...[
-          if (taskRow != null) ...[
-            ListPageCard(children: [taskRow]),
-            const SizedBox(height: 24),
+        ListPageCard(
+          title: l10n.phoneIosServiceTitle,
+          children: [
+            ListPageRow(
+              icon: AppIcons.phoneControl,
+              title: l10n.phoneIosServiceTitle,
+              subtitle: l10n.phoneIosServiceHint,
+              subtitleMaxLines: 4,
+            ),
+            returnRow,
+            ?taskRow,
           ],
-          const PhoneLinkSection(),
-          PageFootnote(l10n.iosPhoneLinkIntro),
-          const SizedBox(height: 24),
-          const IosPetPipSection(),
-          PageFootnote(l10n.iosPetPipHint),
-          const SizedBox(height: 24),
-          ListPageCard(children: [returnRow]),
-          const SizedBox(height: 24),
-          const PhoneLinkExtrasSection(),
-        ],
+        ),
+        PageFootnote(l10n.phoneIosSetupHint),
       ],
     );
   }

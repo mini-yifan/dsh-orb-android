@@ -21,7 +21,6 @@ import 'dart:convert';
 
 import 'package:dsh_client/dsh_client.dart';
 
-import '../companion/companion_signals.dart';
 import '../feel/feel.dart';
 import '../l10n/host_text.dart';
 import '../l10n/l10n.dart';
@@ -1050,16 +1049,5 @@ final class CompanionAlertDelivery {
       attached = false;
     }
     return attached && provenance.current && identical(client.mux, provenance.mux);
-  }
-
-  CompanionSignalAdmission receive(CompanionSignalGate gate, CompanionSignalIngress ingress) {
-    if (!identical(ingress.source.client, client) ||
-        !identical(ingress.source.connection, connection) ||
-        !identical(ingress.source.generation, provenance.generation) ||
-        !current ||
-        !gate.ingressCurrent(ingress)) {
-      return CompanionSignalAdmission.stale;
-    }
-    return gate.receive(ingress, signal, provenance: provenance, stillPending: _pending, receiptCurrent: () => current);
   }
 }

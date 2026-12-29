@@ -53,7 +53,7 @@ class _RemoteHost extends ActiveHostController {
   _RemoteHost(this.id);
   final String id;
   @override
-  HostRef build() => HostRef.ssh(id);
+  HostRef build() => HostRef.local;
 }
 
 /// The real phone-side view (shared preferences), starting empty.

@@ -27,7 +27,7 @@ import '../state/sessions_state.dart';
 import '../state/voice_state.dart';
 import '../ui/chat/voice/voice_bridge.dart';
 
-const probeHost = HostRef.ssh('pet-probe');
+const probeHost = HostRef.local;
 const probeSession = 'probe-existing';
 const probeTranscript = 'probe voice words';
 final probePetProvider = NotifierProvider<ProbePetController, PetState>(ProbePetController.new);
@@ -174,9 +174,7 @@ class PetActionsProbe {
     final remote = HostConnection(
       client: p.client,
       label: 'Pet probe',
-      isLocal: false,
-      kind: HostKind.ssh,
-      hostId: 'pet-probe',
+      isLocal: true,
     );
     final local = HostConnection(client: p.client, label: 'Voice fixture', isLocal: true);
     p.container = ProviderContainer(

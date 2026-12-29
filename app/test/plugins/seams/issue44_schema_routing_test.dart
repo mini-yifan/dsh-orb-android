@@ -41,7 +41,7 @@ class _Installed extends InstalledPluginsController {
 
 class _Host extends ActiveHostController {
   @override
-  HostRef build() => const HostRef.ssh('test-host');
+  HostRef build() => HostRef.local;
 }
 
 final _bundle = PluginBundle.fromJson({

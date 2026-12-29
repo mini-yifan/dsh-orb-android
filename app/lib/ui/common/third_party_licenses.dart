@@ -17,14 +17,6 @@ void registerThirdPartyLicenses({String? os}) {
     () => Stream<LicenseEntry>.fromIterable([..._copiedCode, ...harmony ? _inTheHap : _inTheApk, ..._iconsAndData]),
   );
   LicenseRegistry.addLicense(() async* {
-    // The HAP carries no WebRTC (flutter_webrtc is Android's).
-    if (!harmony) {
-      // Preserve the complete release-tag bundle verbatim, including all upstream
-      // third-party sections. The embedded top-level notice also supplies PATENTS.
-      // Provenance and the binary/asset hashes are in THIRD_PARTY_NOTICES.md.
-      final bundledNotices = await rootBundle.loadString('assets/licenses/webrtc-150.7871.04.md');
-      yield LicenseEntryWithLineBreaks(<String>['WebRTC'], '$_webrtcBsd\n$bundledNotices');
-    }
     final unicodeNotice = await rootBundle.loadString('assets/licenses/unicode-15.0.txt');
     yield LicenseEntryWithLineBreaks(<String>['Unicode Character Database (15.0.0)'], unicodeNotice);
     // The libraries a card's scripts find on the tavern's canvas page, as 酒馆助手's pages

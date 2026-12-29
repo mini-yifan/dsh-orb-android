@@ -6,8 +6,8 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../companion/companion_voice.dart';
-import '../companion/companion_voice_source.dart';
+import 'voice_speaker.dart';
+import 'voice_source.dart';
 import 'deepseek_speech.dart';
 import 'speech_audio.dart';
 import 'speech_out.dart';

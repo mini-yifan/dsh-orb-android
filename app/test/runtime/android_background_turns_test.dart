@@ -92,7 +92,7 @@ void main() {
 
     await host.proof(client, running: true);
     final selected = container.read(activeHostProvider.notifier);
-    selected.select(const HostRef.ssh('remote'));
+    selected.select(HostRef.local);
     await container.pump();
     expect(bridge.signals, [true, false, true, false]);
     await host.proof(client, running: true);

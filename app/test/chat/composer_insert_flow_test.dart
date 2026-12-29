@@ -175,7 +175,7 @@ void main() {
         const ChatScreen(),
         overrides: [
           ...harness.overrides,
-          activeHostProvider.overrideWith(() => _FixedHost(const HostRef.ssh('box'))),
+          activeHostProvider.overrideWith(() => _FixedHost(HostRef.local)),
           runtimeBridgeProvider.overrideWithValue(FakeBridge()),
         ],
       ),

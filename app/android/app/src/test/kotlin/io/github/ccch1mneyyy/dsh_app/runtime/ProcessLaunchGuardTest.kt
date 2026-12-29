@@ -283,7 +283,6 @@ class ProcessLaunchGuardTest {
         val root = repository()
         val directories = listOf(File(root, "app/lib")) + File(root, "packages").listFiles().orEmpty()
             .filter { it.isDirectory }.map { File(it, "lib") }.filter { it.isDirectory }
-        assertTrue(File(root, localHelper).isFile)
         val sourceFiles = directories.flatMap(::files).filter { it.extension == "dart" }
         assertTrue("Production Dart sources must be present", sourceFiles.isNotEmpty())
         val violations = sourceFiles.flatMap { file ->
