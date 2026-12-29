@@ -169,6 +169,7 @@ flutter:
     - assets/skills/dsh-go-guide/
     - assets/skills/dsh-go-support/
     - assets/skills/pet-theme/
+    - assets/connectors/
 
 
   # To add assets to your application, add an assets section, like this:

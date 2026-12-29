@@ -21,8 +21,10 @@ import '../engine_settings/engine_settings_page.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'config/plugin_config_entries.dart';
+import 'connector_accounts.dart';
 import 'market_disclaimer.dart';
 import 'market_widgets.dart';
+import 'official_connectors.dart' show isOfficialConnectorPackage;
 import 'plugin_reload_action.dart';
 import 'native/native_plugin_section.dart';
 import 'plugin_actions.dart';
@@ -515,6 +517,15 @@ class BundleSheet extends ConsumerWidget {
                   ),
                 ),
               if (!gone) PluginReloadAction(bundle: bundle),
+              // An official connector signs in here (飞书, Notion ...); other
+              // plugins' accounts stay on the connectors page.
+              if (!gone && bundle.enabled && isOfficialConnectorPackage(bundle.name))
+                ConnectorAccountSection(
+                  where: (account) => account.packageName == bundle.name,
+                  hint: true,
+                  margin: EdgeInsets.zero,
+                  gap: 16,
+                ),
               if (configSeats.isNotEmpty) ...[
                 // A third-party plugin's own config page in DSH Web: its
                 // schema form, its island page, or the way to DSH Web.

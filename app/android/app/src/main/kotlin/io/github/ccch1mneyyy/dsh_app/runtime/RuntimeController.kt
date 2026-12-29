@@ -645,6 +645,10 @@ class RuntimeController private constructor(private val app: Context) : DshProce
                     bootProfile = null
                     log("[dsh-app] safe mode: booting profile ${SafeMode.PROFILE} rebuilt from the web template, plugins off", "system")
                 } else {
+                    val migrated = ProfilePatchMigration.migrate(installer.rootfs)
+                    if (migrated.isNotEmpty()) {
+                        log("[dsh-app] migrated deprecated DSH 0.3 config key(s): ${migrated.joinToString(", ")}", "system")
+                    }
                     bootProfile = try {
                         LastKnownGood.read(installer.rootfs)
                     } catch (_: Exception) {
@@ -716,7 +720,10 @@ class RuntimeController private constructor(private val app: Context) : DshProce
                     if (gen != runGen) return@execute
                     process = null
                     PhoneControl.get(app).onEngineStopped()
-                    if (launched?.tawc == true && stopGen < gen && !resetting) {
+                    val failedProcess = launched
+                    if (failedProcess != null &&
+                        SafePolicy.tawcStartExceptionFailed(e, failedProcess.tawc, failedProcess.tawcLaunchAttempted) &&
+                        stopGen < gen && !resetting) {
                         // A tawcroot start that threw: the same fallback as onExit's, unless
                         // onExit (through awaitExit) already took it.
                         val runtime = manifest.runtimeVersion
@@ -941,6 +948,39 @@ class RuntimeController private constructor(private val app: Context) : DshProce
                 main.post { onDone(plan.toMap(), null) }
             } catch (e: Throwable) {
                 log("[dsh-app] restoring the last good plugin set failed: ${e.message}", "system")
+                main.post { onDone(null, e) }
+            }
+        }
+    }
+
+    /** Currently enabled third-party bundles in profile `web` (read-only preview). */
+    fun thirdPartyPlugins(onDone: (List<String>) -> Unit) {
+        worker.execute {
+            val names = try {
+                LastKnownGood.readThirdPartyBundles(installer.rootfs)
+            } catch (_: Exception) {
+                emptyList()
+            }
+            main.post { onDone(names) }
+        }
+    }
+
+    /** Disables enabled third-party bundles in profile `web` without uninstalling packages. */
+    fun disableThirdPartyPlugins(onDone: (List<String>?, Throwable?) -> Unit) {
+        worker.execute {
+            try {
+                checkRecoveryWrite(mainProfileOnly = true)
+                val disabled = LastKnownGood.disableThirdPartyBundles(
+                    installer.rootfs,
+                    AppStrings.get(app, R.string.safe_config_missing),
+                    AppStrings.get(app, R.string.safe_config_busy),
+                )
+                if (disabled.isNotEmpty()) {
+                    log("[dsh-app] disabled third-party plugin(s) for recovery: ${disabled.joinToString(", ")}", "system")
+                }
+                main.post { onDone(disabled, null) }
+            } catch (e: Throwable) {
+                log("[dsh-app] disabling third-party plugins failed: ${e.message}", "system")
                 main.post { onDone(null, e) }
             }
         }
@@ -1195,7 +1235,10 @@ class RuntimeController private constructor(private val app: Context) : DshProce
             token = null
             healthyAt = null
             log("[dsh-app] DSH exited with code $code", "system")
-            if (source.tawc && readyAt == null && !expected && stopGen < runGen) {
+            val tail = synchronized(runTail) { runTail.toList() }
+            var f = CrashClassifier.classify(code, readyAt, SystemClock.elapsedRealtime(), System.currentTimeMillis(), tail, runSafe, source.direct)
+            if (readyAt == null && !expected && stopGen < runGen &&
+                SafePolicy.tawcLaunchFailed(f, source.tawc, source.tawcLaunchAttempted)) {
                 // tawcroot never got DSH up: PRoot from now on with this runtime, no failure card,
                 // no strike. A new runtime, or turning tawcroot on again, gives it another try.
                 prefs.edit().putString(K_TAWC_FAILED, manifest.runtimeVersion).apply()
@@ -1206,8 +1249,6 @@ class RuntimeController private constructor(private val app: Context) : DshProce
                 restartNow("with compatible launch")
                 return
             }
-            val tail = synchronized(runTail) { runTail.toList() }
-            var f = CrashClassifier.classify(code, readyAt, SystemClock.elapsedRealtime(), System.currentTimeMillis(), tail, runSafe, source.direct)
             val startupError = source.startupError
             // A token deadline must not hide crash evidence already in the tail (#75); a silent
             // loader or a STOP that followed still ends as a plain startup failure.

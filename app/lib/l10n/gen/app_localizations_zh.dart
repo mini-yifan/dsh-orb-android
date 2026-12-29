@@ -4686,6 +4686,9 @@ class L10nZh extends L10n {
   String get chatNoOutput => '没有输出';
 
   @override
+  String get chatSearchIncomplete => '部分目录读不了，结果可能不全';
+
+  @override
   String get chatToolDeclined => '已拒绝这次调用';
 
   @override
@@ -4819,6 +4822,385 @@ class L10nZh extends L10n {
   @override
   String chatArtifactSemantics(String name, String description) {
     return '$name，$description';
+  }
+
+  @override
+  String get chatTimeline => '时间线';
+
+  @override
+  String chatTimelineSemantics(String title, String percent) {
+    return '时间线：$title，完成 $percent';
+  }
+
+  @override
+  String get chatTimelineTasks => '任务';
+
+  @override
+  String get chatTimelineReports => '报告';
+
+  @override
+  String get chatTimelineEmpty => '还没有任务树';
+
+  @override
+  String chatTimelineBlockedBy(String reason) {
+    return '受阻：$reason';
+  }
+
+  @override
+  String get chatTimelineUncertain => '还不确定的';
+
+  @override
+  String get chatTimelineForYou => '需要你做的';
+
+  @override
+  String get chatTimelineDone => '已完成';
+
+  @override
+  String get chatTimelineActive => '进行中';
+
+  @override
+  String get chatTimelinePending => '待开始';
+
+  @override
+  String get chatTimelineBlocked => '受阻';
+
+  @override
+  String chatTimelineReportMinutes(int minutes) {
+    return '$minutes 分钟';
+  }
+
+  @override
+  String chatTimelineReportHours(int hours) {
+    return '$hours 小时';
+  }
+
+  @override
+  String get chatTimelineNow => '正在做';
+
+  @override
+  String chatTimelineUpdated(String when) {
+    return '$when更新';
+  }
+
+  @override
+  String chatTimelineShare(String percent) {
+    return '占上一级 $percent';
+  }
+
+  @override
+  String chatTimelineTaskCount(int count) {
+    return '$count 项任务';
+  }
+
+  @override
+  String get chatTimelineAsk => '待你处理';
+
+  @override
+  String get chatTimelinePaused => '已暂停';
+
+  @override
+  String get chatTimelinePause => '暂停';
+
+  @override
+  String get chatTimelineResume => '继续';
+
+  @override
+  String get chatTimelinePausePlan => '暂停整个计划';
+
+  @override
+  String get chatTimelineResumePlan => '继续整个计划';
+
+  @override
+  String get chatTimelinePauseHint => 'DSH 会在安全的节点停下，已做的进度都保留';
+
+  @override
+  String get chatTimelineResumeHint => 'DSH 会从停下的地方接着做';
+
+  @override
+  String get chatTimelineDiscuss => '留言';
+
+  @override
+  String get chatTimelineDiscussHint => '留言存进时间线，DSH 会在安全的节点看并回复';
+
+  @override
+  String get chatTimelinePriority => '优先级';
+
+  @override
+  String get chatTimelinePriorityNone => '无';
+
+  @override
+  String get chatTimelineActions => '更多操作';
+
+  @override
+  String chatTimelineAbout(String title) {
+    return '关于「$title」';
+  }
+
+  @override
+  String get chatTimelineNoteHint => '想让 DSH 知道什么…';
+
+  @override
+  String get chatTimelineNoteSend => '发送';
+
+  @override
+  String get chatTimelineYou => '你';
+
+  @override
+  String get chatTimelineAsked => '已告诉 DSH，它会在安全的节点处理';
+
+  @override
+  String get chatTimelineNoted => '留言已发给 DSH';
+
+  @override
+  String get chatTimelineSavedOnly => '已存进时间线，但没能告诉 DSH，稍后可以再说一次';
+
+  @override
+  String get chatTimelineUnavailable => '这台主机不能在手机上改时间线';
+
+  @override
+  String get chatTimelineEditFailed => '没改成，请重试';
+
+  @override
+  String get chatTimelineReceiptWaiting => '等 DSH 处理';
+
+  @override
+  String get chatTimelineReceiptSending => '发送中';
+
+  @override
+  String get chatTimelineReceiptUnknown => '可能没送达';
+
+  @override
+  String get chatTimelineOutcomeApplied => '已处理';
+
+  @override
+  String get chatTimelineOutcomeCompleted => '已完成';
+
+  @override
+  String get chatTimelineOutcomeAnswered => '已回复';
+
+  @override
+  String get chatTimelineOutcomeUnavailable => '没法处理';
+
+  @override
+  String get chatTimelineOutcomeSuperseded => '已被新请求替代';
+
+  @override
+  String get chatTimelineMsgControls => '工作控制';
+
+  @override
+  String get chatTimelineMsgNotes => '讨论';
+
+  @override
+  String get chatTimelineMsgTask => '任务';
+
+  @override
+  String get chatTimelineMsgPlan => '计划';
+
+  @override
+  String get chatTimelineMsgLatest => '最近进展';
+
+  @override
+  String get chatTimelineMsgDetails => '详情';
+
+  @override
+  String get chatTimelineMsgReference => '回复引用';
+
+  @override
+  String get chatTimelineMsgPause => '请在安全节点暂停此范围内进行中或待开始的任务，并记录原因。保留已保存的进度和现有阻塞状态。如果还有用户要求的其他工作，请继续处理，否则结束本轮。';
+
+  @override
+  String get chatTimelineMsgResume => '继续所选范围内的任务，保留进度。先检查阻塞依赖，再将可执行叶任务设为进行中。';
+
+  @override
+  String get chatTimelineMsgControlReply => '记录任务状态的变化，再使用回复引用通过 timeline_reply 说明结果或阻碍。';
+
+  @override
+  String get chatTimelineMsgNoteRequest => '请在安全节点处理用户留言，使用回复引用通过 timeline_reply 保存结果，然后继续当前工作。';
+
+  @override
+  String get chatTimelineMsgUserNote => '用户留言';
+
+  @override
+  String get chatRetrying => '正在重试…';
+
+  @override
+  String get chatContinuing => '正在继续…';
+
+  @override
+  String get chatHtmlPage => '网页';
+
+  @override
+  String chatHtmlFixMessage(String title, String errors) {
+    return '网页「$title」运行出错：\n$errors\n请修复后重新给出完整的 HTML。';
+  }
+
+  @override
+  String get chatPreviousReplyVersion => '上一版回答';
+
+  @override
+  String get chatNextReplyVersion => '下一版回答';
+
+  @override
+  String get chatTimelineChronicle => '时间脉络';
+
+  @override
+  String get chatTimelineChronicleAll => '全部';
+
+  @override
+  String get chatTimelineChronicleReports => '周期报告';
+
+  @override
+  String get chatTimelineChronicleMilestones => '任务演进';
+
+  @override
+  String get chatTimelineChronicleDiscussions => '讨论';
+
+  @override
+  String get chatTimelineChronicleEmpty => '这里还没有记录';
+
+  @override
+  String chatTimelineCalls(int count) {
+    return '$count 次调用';
+  }
+
+  @override
+  String chatTimelineMoved(int count) {
+    return '推进 $count 项任务';
+  }
+
+  @override
+  String chatTimelineHiatus(String span) {
+    return '休止 $span';
+  }
+
+  @override
+  String chatTimelineShowMore(int count) {
+    return '展开其余 $count 项';
+  }
+
+  @override
+  String get chatTimelineShowLess => '收起';
+
+  @override
+  String get chatTimelineReadMore => '展开全文';
+
+  @override
+  String get chatTimelineChildReports => '下级汇总';
+
+  @override
+  String chatTimelineInspectRollup(String levels) {
+    return '查看下级汇总（$levels）';
+  }
+
+  @override
+  String get chatTimelineAwaitingReply => '等 DSH 回复';
+
+  @override
+  String get chatTimelineOpenDetails => '详情';
+
+  @override
+  String get chatTimelineHistory => '演进记录';
+
+  @override
+  String get chatTimelineRelatedReports => '相关报告';
+
+  @override
+  String get chatTimelineSubtasks => '子任务';
+
+  @override
+  String get chatTimelineDescription => '说明';
+
+  @override
+  String get chatTimelineDetailsText => '详细记录';
+
+  @override
+  String get chatTimelineLatestNote => '最新备注';
+
+  @override
+  String get chatTimelineUnits => '完成量';
+
+  @override
+  String get chatTimelineWeight => '权重';
+
+  @override
+  String get chatTimelineMode => '执行方式';
+
+  @override
+  String get chatTimelineSerial => '依次进行';
+
+  @override
+  String get chatTimelineParallel => '同时进行';
+
+  @override
+  String get chatTimelineCreated => '创建于';
+
+  @override
+  String get chatTimelineLastUpdate => '更新于';
+
+  @override
+  String get chatTimelineActiveWindow => '活跃时段';
+
+  @override
+  String get chatTimelineCoverage => '覆盖时段';
+
+  @override
+  String get chatTimelineWorked => '工作时长';
+
+  @override
+  String chatTimelineWorkedFor(String span) {
+    return '工作 $span';
+  }
+
+  @override
+  String get chatTimelineToolCalls => '工具调用';
+
+  @override
+  String get chatTimelineCadence => '周期';
+
+  @override
+  String get chatTimelineProgressLines => '进展';
+
+  @override
+  String get chatTimelineWindowTasks => '这段时间推进的任务';
+
+  @override
+  String chatTimelineAllNotes(int count) {
+    return '全部 $count 条讨论';
+  }
+
+  @override
+  String chatTimelineReportError(String error) {
+    return '最近一份报告没写成：$error';
+  }
+
+  @override
+  String get chatTimelineGone => '这一项已不在时间线里';
+
+  @override
+  String chatTimelineRenamed(String title) {
+    return '当时叫「$title」';
+  }
+
+  @override
+  String get chatTimelineMsgReport => '报告';
+
+  @override
+  String get chatTimelineMsgProgress => '进度';
+
+  @override
+  String get chatTimelineMsgUncertain => '待定事项';
+
+  @override
+  String get chatTimelineMsgUserActions => '你可以做的事';
+
+  @override
+  String chatTimelineSpanDays(int days, int hours) {
+    return '$days 天 $hours 小时';
+  }
+
+  @override
+  String chatTimelineSpanDaysOnly(int days) {
+    return '$days 天';
   }
 
   @override
@@ -12141,6 +12523,482 @@ class L10nZh extends L10n {
   }
 
   @override
+  String get mcpAddTitle => '添加 MCP 服务器';
+
+  @override
+  String get mcpImport => '从 Codex / Claude Code 导入';
+
+  @override
+  String get mcpOff => '已关闭';
+
+  @override
+  String get mcpUnrecognized => '无法识别的配置，只能在主机上改';
+
+  @override
+  String get mcpNotEditable => '这个服务器由连接器提供，不能在这里改';
+
+  @override
+  String get mcpEnableFailed => '没能打开连接器插件';
+
+  @override
+  String get mcpUnsupported => '这台主机的 DSH 不能在这里管理 MCP 服务器';
+
+  @override
+  String get mcpChangedElsewhere => '这个服务器刚在别处改过，关掉重新打开再改';
+
+  @override
+  String get mcpConflict => '服务器列表刚变过，请再试一次';
+
+  @override
+  String get mcpSignIn => '登录';
+
+  @override
+  String get mcpNameHint => '字母、数字、- 或 _，最多 32 个字符';
+
+  @override
+  String get mcpNameFixed => '名称保存后不能改';
+
+  @override
+  String get mcpNameRequired => '请填写名称';
+
+  @override
+  String get mcpTransport => '连接方式';
+
+  @override
+  String get mcpTransportHttp => '远程地址';
+
+  @override
+  String get mcpTransportStdio => '本地命令';
+
+  @override
+  String get mcpCommandHelp => '命令以你的权限在主机上运行，不在沙箱里';
+
+  @override
+  String get mcpUrl => '地址';
+
+  @override
+  String get mcpUrlRequired => '请填写服务器地址';
+
+  @override
+  String get mcpHeaders => '请求头';
+
+  @override
+  String get mcpHeaderAdd => '添加请求头';
+
+  @override
+  String get mcpCommand => '命令';
+
+  @override
+  String get mcpCommandRequired => '请填写命令';
+
+  @override
+  String mcpArg(int index) {
+    return '参数 $index';
+  }
+
+  @override
+  String get mcpArgAdd => '添加参数';
+
+  @override
+  String get mcpEnv => '环境变量';
+
+  @override
+  String get mcpEnvAdd => '添加环境变量';
+
+  @override
+  String get mcpCwd => '工作目录';
+
+  @override
+  String get mcpCwdHint => '不填就用主机的默认目录';
+
+  @override
+  String get mcpRowValue => '值';
+
+  @override
+  String get mcpRowSecret => '密钥';
+
+  @override
+  String get mcpRowSecretHelp => '标为密钥的值存进主机的凭据，配置里只留引用';
+
+  @override
+  String get mcpSecretKept => '已保存，留空就不变';
+
+  @override
+  String get mcpAuth => '认证';
+
+  @override
+  String get mcpAuthNone => '无';
+
+  @override
+  String get mcpAuthToken => '令牌';
+
+  @override
+  String get mcpToken => 'Bearer 令牌';
+
+  @override
+  String get mcpTokenRequired => '请填写令牌';
+
+  @override
+  String get mcpClientId => 'Client ID（可选）';
+
+  @override
+  String get mcpScope => 'Scope（可选）';
+
+  @override
+  String get mcpOAuthHelp => '保存并打开后，就在这一页登录';
+
+  @override
+  String get mcpInheritedNote => '这个服务器由插件加进来，可以改或关掉，不能删';
+
+  @override
+  String get mcpDelete => '删除服务器';
+
+  @override
+  String mcpDeleteTitle(String name) {
+    return '删除「$name」？';
+  }
+
+  @override
+  String get mcpDeleteBody => '它保存的密钥和 OAuth 授权会一起删掉';
+
+  @override
+  String get mcpProblemNameInvalid => '名称只能用字母、数字、- 和 _，最多 32 个字符';
+
+  @override
+  String get mcpProblemNameTaken => '已经有同名的服务器（大小写、- 和 _ 不算区别）';
+
+  @override
+  String get mcpProblemUrlInvalid => '地址要以 http:// 或 https:// 开头';
+
+  @override
+  String get mcpProblemRowKeyMissing => '每一行都要有名称';
+
+  @override
+  String get mcpProblemRowKeyReserved => '名称不能是 __jsExpr';
+
+  @override
+  String get mcpProblemRowKeyDuplicate => '有名称重复的行（大小写、- 和 _ 不算区别）';
+
+  @override
+  String get mcpProblemRowSecretMissing => '标为密钥的行要填值';
+
+  @override
+  String get mcpProblemAuthorizationHeader => '用令牌或 OAuth 时，不要再加 Authorization 请求头';
+
+  @override
+  String get mcpProblemNameOAuth => '用 OAuth 时，名称只能用小写字母、数字和 -，并以字母开头';
+
+  @override
+  String get mcpImportTitle => '导入 MCP 服务器';
+
+  @override
+  String get mcpImportNote => '只带上名称和地址或命令；请求头、令牌、OAuth 和环境变量导入后再到服务器里设置';
+
+  @override
+  String mcpImportMissing(String path) {
+    return '没有这个文件：$path';
+  }
+
+  @override
+  String mcpImportUnreadable(String path) {
+    return '读不了这个文件：$path';
+  }
+
+  @override
+  String get mcpImportEmpty => '里面没有 MCP 服务器';
+
+  @override
+  String mcpImportAction(int count) {
+    return '导入 $count 个';
+  }
+
+  @override
+  String mcpImportDone(int count) {
+    return '导入了 $count 个服务器';
+  }
+
+  @override
+  String get mcpImportDisabled => '在原工具里是关着的';
+
+  @override
+  String mcpImportProject(String project) {
+    return '仅项目 $project';
+  }
+
+  @override
+  String get mcpImportImported => '已导入';
+
+  @override
+  String get mcpImportSkipped => '没导入：读完之后配置又变了';
+
+  @override
+  String mcpImportFailedItem(String message) {
+    return '没完成：$message';
+  }
+
+  @override
+  String get mcpBlockedAppEntry => '由 Codex 应用提供，只能在 Codex 里运行';
+
+  @override
+  String get mcpBlockedTemplate => '含有 DSH 留不住的 \${…} 表达式';
+
+  @override
+  String get mcpBlockedDirectory => '所属的项目文件夹已经不在了';
+
+  @override
+  String mcpBlockedTransport(String detail) {
+    return '不支持 $detail 连接方式';
+  }
+
+  @override
+  String mcpBlockedEnvironment(String detail) {
+    return '在 Codex 环境 $detail 里运行，不在这台主机上';
+  }
+
+  @override
+  String mcpBlockedEntry(String detail) {
+    return '配置项 $detail 缺失或用不了';
+  }
+
+  @override
+  String mcpBlockedNameTaken(String detail) {
+    return '和已有的服务器「$detail」重名';
+  }
+
+  @override
+  String get mcpBlockedDraft => 'DSH 不接受这项配置：';
+
+  @override
+  String get connectorsOfficial => '官方连接器';
+
+  @override
+  String get connectorFeishu => '飞书';
+
+  @override
+  String get connectorWecom => '企业微信';
+
+  @override
+  String get connectorDingtalk => '钉钉';
+
+  @override
+  String get connectorTencentMeeting => '腾讯会议';
+
+  @override
+  String get connectorTencentDocs => '腾讯文档';
+
+  @override
+  String get connectorFeishuHint => '在对话中使用飞书文档、消息及其他已授权的功能';
+
+  @override
+  String get connectorWecomHint => '在对话中使用企业微信的文档、日程、会议、待办和消息';
+
+  @override
+  String get connectorDingtalkHint => '在对话中使用钉钉的日程、待办、文档、AI 表格、群聊和通讯录';
+
+  @override
+  String get connectorTencentMeetingHint => '在对话中使用腾讯会议的会议、录制、纪要和会议报告';
+
+  @override
+  String get connectorNotionHint => '在对话中使用 Notion 页面、数据库及其他已授权的内容';
+
+  @override
+  String get connectorTencentDocsHint => '在对话中使用有权限的腾讯文档内容';
+
+  @override
+  String get connectorLinearHint => '在对话中使用 Linear 的问题、项目和评论';
+
+  @override
+  String connectorStillRemoving(String title) {
+    return '「$title」还在卸载，等它卸完再装';
+  }
+
+  @override
+  String get mcpHostAdd => '添加到主机设置';
+
+  @override
+  String get mcpHostAddHint => '能设工具怎么加载、超时和断线重连';
+
+  @override
+  String get mcpHostHint => '写在主机设置里的 MCP 服务器，改动立刻生效。';
+
+  @override
+  String get mcpHostPlainValues => '请求头和环境变量按原样存在主机设置里，不进密钥库；令牌请用「添加 MCP 服务器」。';
+
+  @override
+  String get mcpHeaderLines => '每行一个，名称: 值';
+
+  @override
+  String get mcpArgs => '参数';
+
+  @override
+  String get mcpArgLines => '每行一个参数';
+
+  @override
+  String get mcpEnvLines => '每行一个，名称=值';
+
+  @override
+  String get mcpToolLoading => '加载工具';
+
+  @override
+  String get mcpToolLoadingEager => '启动时全部加载';
+
+  @override
+  String get mcpToolLoadingOnDemand => '用到时再加载';
+
+  @override
+  String get mcpToolLoadingHint => '工具很多的服务器适合「用到时再加载」：模型先只看到目录，要用时再取。';
+
+  @override
+  String get mcpTimeouts => '超时（秒）';
+
+  @override
+  String get mcpDefaultsHint => '不填就用框里浅色的值。';
+
+  @override
+  String get mcpTimeoutToolCall => '每次工具调用';
+
+  @override
+  String get mcpTimeoutStartup => '启动';
+
+  @override
+  String get mcpTimeoutClose => '关闭';
+
+  @override
+  String get mcpReconnect => '断线重连';
+
+  @override
+  String get mcpReconnectOn => '断线后自动重连';
+
+  @override
+  String get mcpReconnectAttempts => '最多重试次数';
+
+  @override
+  String get mcpReconnectFirst => '第一次等待（秒）';
+
+  @override
+  String get mcpReconnectLongest => '最长等待（秒）';
+
+  @override
+  String get mcpUseOAuth => '用 OAuth 登录';
+
+  @override
+  String get mcpHostOAuthHelp => '这里只改 OAuth 选项。要在 App 里登录，请用「添加 MCP 服务器」添加这个服务器';
+
+  @override
+  String get mcpOAuthRequestTimeout => '请求超时（秒）';
+
+  @override
+  String get mcpOAuthWait => '等待授权（秒）';
+
+  @override
+  String get mcpOpenAuthorization => '打开授权页';
+
+  @override
+  String get mcpHostInherited => '这个服务器来自主机的默认配置，可以改或关掉，不能删';
+
+  @override
+  String get mcpHostDeleteBody => '它会从主机设置里删掉，已保存的 OAuth 授权不受影响';
+
+  @override
+  String get mcpWholeNumber => '重试次数要填正整数';
+
+  @override
+  String get mcpPositiveSeconds => '时间要填大于 0 的秒数';
+
+  @override
+  String get mcpSecondsTooLong => '时间太长了，最多约 24 天';
+
+  @override
+  String get mcpAdvanced => '高级';
+
+  @override
+  String get mcpAdvancedHint => '工具加载、超时和断线重连';
+
+  @override
+  String get mcpAdvancedUnavailable => '现在改不了这些：服务器没有在运行，或者这台主机还不支持。';
+
+  @override
+  String get mcpAdvancedReadOnly => '这台主机上，这些设置只能看，不能在 App 里改。';
+
+  @override
+  String get mcpReconnectOrder => '第一次等待不能比最长等待还长';
+
+  @override
+  String get connectorsAccounts => '账号';
+
+  @override
+  String get connectorsActions => '更多操作';
+
+  @override
+  String get connectorsEmpty => '还没有连接器或 MCP 服务器';
+
+  @override
+  String get connectorsEmptyHint => '在插件里打开飞书、钉钉、Notion 这类官方连接器，或在主机配置里加 MCP 服务器';
+
+  @override
+  String get connectorsEntrySubtitle => '官方连接器的账号，和主机上的 MCP 服务器';
+
+  @override
+  String get connectorsFailed => '没成功，请重试';
+
+  @override
+  String get connectorsHint => '飞书、钉钉这些官方连接器，和主机上运行的 MCP 服务器。点开一个连接器登录它的账号。';
+
+  @override
+  String get connectorsProbe => '测试连接';
+
+  @override
+  String get connectorsProbeFailed => '没连通';
+
+  @override
+  String connectorsProbeOk(int ms) {
+    return '连通了，用了 $ms 毫秒';
+  }
+
+  @override
+  String get connectorsRemoved => '已从配置里删除，清理没完成';
+
+  @override
+  String get connectorsRestart => '重启';
+
+  @override
+  String get connectorsServers => 'MCP 服务器';
+
+  @override
+  String get connectorsStateAuthorize => '需要授权';
+
+  @override
+  String get connectorsStateConnected => '已连接';
+
+  @override
+  String get connectorsStateConnecting => '连接中';
+
+  @override
+  String get connectorsStateCredentials => '缺少凭据';
+
+  @override
+  String get connectorsStateFailed => '出错了';
+
+  @override
+  String get connectorsStateStopped => '已停止';
+
+  @override
+  String connectorsStateTools(int count) {
+    return '已连接 · $count 个工具';
+  }
+
+  @override
+  String get connectorsTitle => '连接器与 MCP';
+
+  @override
+  String connectorsTools(int count) {
+    return '提供 $count 个工具';
+  }
+
+  @override
+  String get connectorsToolsTruncated => '工具太多，只列出了一部分';
+
+  @override
   String get mediaGenerateTile => '生成';
 
   @override
@@ -14609,6 +15467,9 @@ class L10nZh extends L10n {
   String get phoneFailureRestore => '恢复配置';
 
   @override
+  String get phoneFailureDisableThirdParty => '停用第三方插件';
+
+  @override
   String get phoneFailureEnterSafe => '进入安全模式';
 
   @override
@@ -14667,6 +15528,33 @@ class L10nZh extends L10n {
 
   @override
   String get phoneSafeRestoreNote => '不会卸载任何插件，也不需要联网。停用的插件以后可以重新打开。';
+
+  @override
+  String get phoneSafeDisableThirdPartyTitle => '停用第三方插件并正常重启？';
+
+  @override
+  String get phoneSafeDisableThirdPartyStart => '停用并重启';
+
+  @override
+  String get phoneSafeDisableThirdPartyNone => '当前没有已启用的第三方插件';
+
+  @override
+  String get phoneSafeDisableThirdPartyIntro => '会从启用列表里移出这些第三方插件，再以正常模式重启：';
+
+  @override
+  String get phoneSafeDisableThirdPartyNote => '不会卸载插件、不删对话和设置，随时可在插件管理里重新启用。';
+
+  @override
+  String get phoneSafeDisableThirdPartyStarting => '已停用第三方插件，正在正常启动…';
+
+  @override
+  String get phoneSafeDisableThirdPartyReopening => '已停用第三方插件，正在重新打开应用以生效…';
+
+  @override
+  String get phoneSafeDisableThirdPartyFailed => '没能停用第三方插件';
+
+  @override
+  String get phoneSafeDisableThirdPartySettings => '停用第三方插件并重启';
 
   @override
   String get phoneSafeLeaveTitle => '恢复正常模式？';
@@ -14768,6 +15656,11 @@ class L10nZh extends L10n {
   @override
   String phoneLogLineCount(int count) {
     return '$count 行';
+  }
+
+  @override
+  String phoneSafeDisableThirdPartySettingsHint(int count) {
+    return '停用已启用的 $count 个第三方插件并正常重启，不卸载、不删对话';
   }
 
   @override
@@ -21583,6 +22476,91 @@ class L10nZh extends L10n {
   String shellQuickPanelHint(String path) {
     return '在「$path」里调整';
   }
+
+  @override
+  String get autoResumeTitle => '重启后恢复';
+
+  @override
+  String autoResumeWaiting(int count) {
+    return '主机重启过，$count 个会话停在了半路';
+  }
+
+  @override
+  String get autoResumeWaitingBody => '接着做的话，DSH 会从断开的地方继续';
+
+  @override
+  String autoResumeMoving(int count) {
+    return '正在恢复 $count 个会话';
+  }
+
+  @override
+  String get autoResumeMovingBody => '恢复好了会在这里告诉你';
+
+  @override
+  String get autoResumeSettled => '重启后的恢复完成了';
+
+  @override
+  String autoResumeSettledBody(int resumed, int failed) {
+    return '$resumed 个接着做了，$failed 个没能恢复';
+  }
+
+  @override
+  String get autoResumeAll => '全部接着做';
+
+  @override
+  String get autoResumeDetails => '看看';
+
+  @override
+  String get autoResumeClear => '知道了';
+
+  @override
+  String get autoResumeFailed => '没发出去，请再试一次';
+
+  @override
+  String get autoResumeNothing => '现在没有要恢复的会话';
+
+  @override
+  String autoResumeSheetHint(int limit) {
+    return '主机重启时这些会话正在进行。选好要接着做的，一次最多 $limit 个，没选的就放下。';
+  }
+
+  @override
+  String get autoResumeSheetSettled => '这次重启后各个会话的恢复情况。';
+
+  @override
+  String get autoResumeGroupWaiting => '等你选';
+
+  @override
+  String get autoResumeGroupNow => '这次';
+
+  @override
+  String get autoResumeGroupEarlier => '之前';
+
+  @override
+  String get autoResumeLetGo => '都不用了';
+
+  @override
+  String autoResumeChosen(int count) {
+    return '接着做 $count 个';
+  }
+
+  @override
+  String get autoResumeQueued => '排队中';
+
+  @override
+  String get autoResumeResuming => '正在恢复';
+
+  @override
+  String get autoResumeResumed => '已接着做';
+
+  @override
+  String get autoResumeUnflushed => '已恢复，最后一点输出可能没保存下来';
+
+  @override
+  String get autoResumeFailedItem => '没能恢复';
+
+  @override
+  String get autoResumeUntitled => '未命名会话';
 
   @override
   String get speechReadAloud => '朗读';

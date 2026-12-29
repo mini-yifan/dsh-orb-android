@@ -4,6 +4,7 @@ import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'connection_state.dart';
+import 'timeline_state.dart';
 
 /// The session's goal (`goal` projection of dsh-goal), when one is set.
 class SessionGoal {
@@ -43,10 +44,16 @@ class SessionGoal {
   final int? maxRounds;
 }
 
-/// Session-level state for the 对话详情 page, from DSH projections:
-/// `goal`, `plan` (plan mode) and `todos`.
+/// Session-level panels and continuation eligibility from DSH projections.
 class SessionPanels {
-  const SessionPanels({this.goal, this.planActive = false, this.planPending = false, this.todos});
+  const SessionPanels({
+    this.goal,
+    this.planActive = false,
+    this.planPending = false,
+    this.todos,
+    this.conversationContinuation,
+    this.timeline,
+  });
 
   static const empty = SessionPanels();
 
@@ -58,6 +65,8 @@ class SessionPanels {
       planActive: plan is Map && plan['active'] == true,
       planPending: plan is Map && plan['pending'] == true,
       todos: todos is List ? todos.map(TodoItem.fromJson).toList(growable: false) : null,
+      conversationContinuation: SessionProjections(-1, values).conversationContinuation,
+      timeline: TimelineView.fromJson(values['timeline']),
     );
   }
 
@@ -67,6 +76,12 @@ class SessionPanels {
 
   /// Null when the projection has no todo list (the chat log may still).
   final List<TodoItem>? todos;
+
+  /// Failed turn/end that the Host currently permits an empty prompt to retry.
+  final int? conversationContinuation;
+
+  /// DSH 0.3's Timeline view; null when the plugin is off or the host is older.
+  final TimelineView? timeline;
 }
 
 /// Live [SessionPanels]: seeded from `session/projections`, then kept current
@@ -83,7 +98,7 @@ class SessionPanelsController extends Notifier<SessionPanels> {
   int _seedTicket = 0;
   bool _hasControlCut = false;
 
-  static const _keys = {'goal', 'plan', 'todos'};
+  static const _keys = {'goal', 'plan', 'todos', 'conversationContinuation', 'timeline'};
 
   @override
   SessionPanels build() {

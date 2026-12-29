@@ -161,6 +161,10 @@ class RuntimePlugin :
             "restoreLastKnownGood" -> controller.restoreLastKnownGood { plan, error ->
                 if (error == null) result.success(plan) else result.error(if (error is RuntimeNotStoppedException) "runtime_not_stopped" else "restore_failed", error.message, null)
             }
+            "thirdPartyPlugins" -> controller.thirdPartyPlugins { result.success(it) }
+            "disableThirdPartyPlugins" -> controller.disableThirdPartyPlugins { disabled, error ->
+                if (error == null) result.success(disabled) else result.error(if (error is RuntimeNotStoppedException) "runtime_not_stopped" else "disable_plugins_failed", error.message, null)
+            }
             "safePreflight" -> controller.safePreflight { result.success(it) }
             "moveAside" -> controller.moveAside(call.argument<List<String>>("paths") ?: emptyList()) { moved, error ->
                 if (error == null) result.success(moved) else result.error(if (error is RuntimeNotStoppedException) "runtime_not_stopped" else "move_failed", error.message, null)
