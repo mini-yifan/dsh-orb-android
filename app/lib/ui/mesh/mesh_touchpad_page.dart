@@ -246,8 +246,14 @@ class _MeshTouchpadPageState extends ConsumerState<MeshTouchpadPage>
     unawaited(_loadPrefs());
     unawaited(_probeActiveStatus());
     unawaited(_refreshPeers());
+    _startPeerPolling();
+  }
+
+  void _startPeerPolling() {
+    if (_peerPollTimer != null || !mounted) return;
     _peerPollTimer = Timer.periodic(_peerPollInterval, (_) {
       if (!mounted) return;
+      if (ModalRoute.of(context)?.isCurrent == false) return;
       unawaited(_refreshPeers());
       if (!_orbVoiceActive && !_holdingVoice) {
         unawaited(_probeActiveStatus(quiet: true));
@@ -255,14 +261,23 @@ class _MeshTouchpadPageState extends ConsumerState<MeshTouchpadPage>
     });
   }
 
+  void _stopPeerPolling() {
+    _peerPollTimer?.cancel();
+    _peerPollTimer = null;
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      _startPeerPolling();
+      unawaited(_refreshPeers());
       unawaited(_probeActiveStatus(quiet: true));
       return;
     }
     if (state == AppLifecycleState.inactive ||
-        state == AppLifecycleState.paused) {
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      _stopPeerPolling();
       _longPressDragTimer?.cancel();
       _longPressDragTimer = null;
       _orbHoldTimer?.cancel();
@@ -512,10 +527,10 @@ class _MeshTouchpadPageState extends ConsumerState<MeshTouchpadPage>
     final api = ref.read(meshApiProvider);
     if (api == null) return;
     try {
-      final tree = await api.tree();
+      final nodes = await api.nodes();
       if (!mounted) return;
-      final onlineDesktops = tree.peers
-          .where((p) => p.supportsRemoteTouchpad)
+      final onlineDesktops = nodes
+          .where((p) => !p.self && p.online && p.supportsRemoteTouchpad)
           .toList()
         ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
       setState(() {

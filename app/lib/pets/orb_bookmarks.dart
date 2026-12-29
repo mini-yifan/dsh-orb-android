@@ -8,6 +8,7 @@ import 'dart:convert';
 
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/chat_state.dart';
@@ -210,9 +211,38 @@ class OrbBookmarksController extends Notifier<List<OrbBookmark>> {
       _sessions = next.value ?? const [];
       _emit();
     });
-    _timer = Timer.periodic(const Duration(seconds: 5), (_) => unawaited(_refreshMesh()));
+    void startTimer() {
+      _timer?.cancel();
+      final interval = _tasks.any((t) => t.status == 'running')
+          ? const Duration(seconds: 5)
+          : const Duration(seconds: 20);
+      _timer = Timer(interval, () {
+        _timer = null;
+        unawaited(_refreshMesh().whenComplete(() {
+          if (ref.mounted) startTimer();
+        }));
+      });
+    }
+    final lifecycle = AppLifecycleListener(
+      onResume: () {
+        unawaited(_refreshMesh());
+        startTimer();
+      },
+      onPause: () {
+        _timer?.cancel();
+        _timer = null;
+      },
+      onHide: () {
+        _timer?.cancel();
+        _timer = null;
+      },
+    );
+    startTimer();
     unawaited(_refreshMesh());
-    ref.onDispose(() => _timer?.cancel());
+    ref.onDispose(() {
+      lifecycle.dispose();
+      _timer?.cancel();
+    });
     return _compute();
   }
 

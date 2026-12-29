@@ -139,8 +139,25 @@ internal object PetOverlay {
     private lateinit var prefs: SharedPreferences
     private lateinit var sprites: PetSprites
     private val main = Handler(Looper.getMainLooper())
-    private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "dsh-pet").apply { isDaemon = true } }
+    private val worker by lazy { Executors.newSingleThreadExecutor { r -> Thread(r, "dsh-pet").apply { isDaemon = true } } }
     private var initialized = false
+    private var runtimeStatusSink: RuntimeController.EventSink? = null
+    private val screenReceiverGate = ReceiverRegistrationGate(
+        register = {
+            val filter = IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_USER_PRESENT)
+                addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
+            }
+            if (Build.VERSION.SDK_INT >= 33) app.registerReceiver(screen, filter, Context.RECEIVER_NOT_EXPORTED)
+            else app.registerReceiver(screen, filter)
+            machine.interactive = interactive()
+        },
+        unregister = {
+            runCatching { app.unregisterReceiver(screen) }
+        },
+    )
 
     val machine = OverlayMachine()
     private var listener: Listener? = null
@@ -239,18 +256,31 @@ internal object PetOverlay {
         )
         if (MainActivity.inForeground) started = 1
         (app as? Application)?.registerActivityLifecycleCallbacks(lifecycle)
-        val filter = IntentFilter().apply {
-            addAction(Intent.ACTION_SCREEN_OFF)
-            addAction(Intent.ACTION_SCREEN_ON)
-            addAction(Intent.ACTION_USER_PRESENT)
-            addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
-        }
-        if (Build.VERSION.SDK_INT >= 33) app.registerReceiver(screen, filter, Context.RECEIVER_NOT_EXPORTED) else app.registerReceiver(screen, filter)
         lastConfig = Configuration(app.resources.configuration)
         app.registerComponentCallbacks(config)
-        RuntimeController.get(app).addSink { event -> if (event["type"] == "status") main.postDelayed(evaluateRunnable, 300) }
+        syncActiveWatchers()
         if (app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) PetOverlayProbe.register(app)
         machine.onForeground(started > 0, now())
+    }
+
+    private fun syncActiveWatchers() {
+        if (!initialized) return
+        val active = machine.enabled || companionResident
+        screenReceiverGate.setRegistered(active)
+        if (active) {
+            if (runtimeStatusSink == null) {
+                val sink = RuntimeController.EventSink { event ->
+                    if (event["type"] == "status") main.postDelayed(evaluateRunnable, 300)
+                }
+                runtimeStatusSink = sink
+                RuntimeController.get(app).addSink(sink)
+            }
+        } else {
+            runtimeStatusSink?.let { sink ->
+                RuntimeController.get(app).removeSink(sink)
+                runtimeStatusSink = null
+            }
+        }
     }
 
     // ---- from Dart ------------------------------------------------------------------------------
@@ -430,6 +460,25 @@ internal object PetOverlay {
     private fun openCompanion() = openIntent(Intent(app, MainActivity::class.java)
         .setAction(Intent.ACTION_VIEW).setData(Uri.parse("dshgo://open/companion")), companionName)
 
+    private class ReceiverRegistrationGate(
+        private val register: () -> Unit,
+        private val unregister: () -> Unit,
+    ) {
+        var registered: Boolean = false
+            private set
+
+        fun setRegistered(want: Boolean) {
+            if (want == registered) return
+            if (want) {
+                register()
+                registered = true
+            } else {
+                registered = false
+                unregister()
+            }
+        }
+    }
+
     fun setEnabled(on: Boolean): Map<String, Any?> {
         if (!on) capture.invalidate()
         machine.enabled = on
@@ -438,6 +487,7 @@ internal object PetOverlay {
             failedIds.clear()
             machine.last?.let { p -> p.packId?.let { ensurePack(it, p.size) } }
         }
+        syncActiveWatchers()
         evaluate()
         return status()
     }

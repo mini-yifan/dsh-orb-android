@@ -63,6 +63,9 @@ class _RecordingMeshApi extends MeshApi {
   Future<MeshTree> tree() async => MeshTree(nodes: peers, cursor: 1);
 
   @override
+  Future<List<MeshNode>> nodes() async => peers;
+
+  @override
   Future<MeshRemoteInputStatus> remoteInputStatus(String nodeId) async {
     probed.add(nodeId);
     final peer = peers.firstWhere((p) => p.nodeId == nodeId);

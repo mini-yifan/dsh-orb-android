@@ -189,7 +189,12 @@ class DshHttpCarrier extends DshCarrier {
   @override
   Future<DshMuxLink> openLink(MuxOptions options) async {
     final socket = await connection.connectWebSocket(remoteMuxPath);
-    return _WebSocketMuxLink(socket, tracer, options.pingInterval);
+    final host = connection.baseUri.host.toLowerCase();
+    final isLoopback =
+        (host == '127.0.0.1' || host == '::1' || host == 'localhost') &&
+        (connection.hostHeader == null || connection.hostHeader!.isEmpty);
+    final ping = isLoopback ? options.loopbackPingInterval : options.pingInterval;
+    return _WebSocketMuxLink(socket, tracer, ping);
   }
 
   @override
@@ -200,8 +205,8 @@ class DshHttpCarrier extends DshCarrier {
 /// pings every 2 s (`dart:io` answers); [pingInterval] adds client pings for
 /// dead-link detection.
 class _WebSocketMuxLink implements DshMuxLink {
-  _WebSocketMuxLink(this._socket, this._tracer, Duration pingInterval) {
-    _socket.pingInterval = pingInterval;
+  _WebSocketMuxLink(this._socket, this._tracer, Duration? pingInterval) {
+    if (pingInterval != null) _socket.pingInterval = pingInterval;
   }
 
   final WebSocket _socket;

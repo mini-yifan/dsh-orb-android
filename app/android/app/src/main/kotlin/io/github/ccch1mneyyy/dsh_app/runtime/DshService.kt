@@ -118,7 +118,11 @@ class DshService : Service() {
                 acquireWakeLock()
                 registerNetworkCallback(controller)
                 logBackgroundPolicy(controller)
-                controller.startProcess()
+                if (!controller.startFromService()) {
+                    protection.detach(this)
+                    running = false
+                    stopForegroundCompat()
+                }
             }
         }
         // A newer accepted command may still be waiting for onStartCommand, including a no-op stop.
@@ -127,7 +131,7 @@ class DshService : Service() {
     }
 
     override fun onDestroy() {
-        protection.detach(this)
+        protection.detach(this, engineStillRunning = RuntimeController.peekPhase() == RuntimeController.Phase.RUNNING)
         running = false
         installSink?.let { RuntimeController.get(this).removeSink(it) }
         installSink = null

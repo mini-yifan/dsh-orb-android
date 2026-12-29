@@ -78,6 +78,7 @@ class MuxOptions {
   const MuxOptions({
     this.readyTimeout = const Duration(seconds: 15),
     this.pingInterval = const Duration(seconds: 15),
+    this.loopbackPingInterval,
     this.retryCaps = const [
       Duration(milliseconds: 500),
       Duration(seconds: 1),
@@ -92,10 +93,13 @@ class MuxOptions {
   /// Deadline for the `ready` item after the socket opens (Host default 15 s).
   final Duration readyTimeout;
 
-  /// Client ping cadence; a missing pong closes the socket (dead-link
-  /// detection). Used by WebSocket carriers; tunnel carriers run their own
-  /// health checks.
-  final Duration pingInterval;
+  /// Client ping cadence on non-loopback or forwarded WebSocket links.
+  final Duration? pingInterval;
+
+  /// Client ping cadence on direct loopback links (`127.0.0.1` / `::1` /
+  /// `localhost` without a forwarded [DshConnection.hostHeader]). Null skips
+  /// redundant client pings; kernel TCP EOF/RST covers local links.
+  final Duration? loopbackPingInterval;
 
   /// Backoff caps per attempt (50-100 % jitter), the last one repeats; same
   /// schedule as the official web client.
@@ -136,6 +140,9 @@ class DshMux {
 
   DshConnectionState get state => _state;
   Stream<DshConnectionState> get states => _states.stream;
+
+  /// A reconnect can also be opening the socket or waiting for the host's ready frame.
+  bool get waitingToRetry => _retryTimer?.isActive ?? false;
 
   /// Parsed `$events` items after `ready` (broadcast; not replayed).
   Stream<HostEvent> get hostEvents => _hostEvents.stream;
@@ -277,7 +284,7 @@ class DshMux {
 
   void _ensureConnecting() {
     if (_closed || _connecting != null || _link != null) return;
-    if (_retryTimer?.isActive ?? false) return;
+    if (waitingToRetry) return;
     _connecting = _connectOnce().whenComplete(() => _connecting = null);
   }
 

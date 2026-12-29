@@ -1058,12 +1058,18 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
         }
     }
 
-    /** Every 2 s: end idle tasks; 自动恢复无障碍; push status changes we can't observe (accessibility connecting). */
+    /** Every 2 s: end idle tasks; 自动恢复无障碍; push status changes only when listeners exist and screen is active or a task runs. */
     private fun tick() {
         try {
             sessions.all().forEach { it.tasks.expireIdle() }
             A11yKeeper.check(app)
-            pushIfChanged(force = false)
+            if (sinks.isEmpty()) return
+            val interactive = runCatching {
+                (app.getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive
+            }.getOrDefault(true)
+            if (interactive || sessions.anyActive()) {
+                pushIfChanged(force = false)
+            }
         } catch (_: Exception) {
         }
     }

@@ -36,7 +36,7 @@ class MeshPage extends ConsumerStatefulWidget {
   ConsumerState<MeshPage> createState() => _MeshPageState();
 }
 
-class _MeshPageState extends ConsumerState<MeshPage> {
+class _MeshPageState extends ConsumerState<MeshPage> with WidgetsBindingObserver {
   /// How often the page re-checks a link the browser is holding.
   static const _linkPollInterval = Duration(seconds: 2);
 
@@ -78,16 +78,44 @@ class _MeshPageState extends ConsumerState<MeshPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     unawaited(_loadDeviceSuggestion());
     unawaited(_refresh());
+    _startPolling();
+  }
+
+  void _startPolling() {
+    if (_poll != null || !mounted) return;
     _poll = Timer.periodic(const Duration(seconds: 5), (_) {
-      if (mounted) unawaited(_refresh(quiet: true));
+      if (!mounted) return;
+      if (ModalRoute.of(context)?.isCurrent == false) return;
+      unawaited(_refresh(quiet: true));
     });
+  }
+
+  void _stopPolling() {
+    _poll?.cancel();
+    _poll = null;
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _startPolling();
+      if (mounted && ModalRoute.of(context)?.isCurrent != false) {
+        unawaited(_refresh(quiet: true));
+      }
+    } else if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      _stopPolling();
+    }
   }
 
   @override
   void dispose() {
-    _poll?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    _stopPolling();
     _linkPoll?.cancel();
     _server.dispose();
     _deviceName.dispose();

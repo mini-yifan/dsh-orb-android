@@ -14,16 +14,19 @@ class MeshDropInboxController {
     required this.fetchEvents,
     required this.showNotification,
     this.pollInterval = const Duration(seconds: 3),
+    this.idleBackoffInterval = const Duration(seconds: 30),
     this.isEnglish = false,
   });
 
   final Future<MeshDropEventsPage> Function(int since) fetchEvents;
   final Future<bool> Function(NotifyPost post) showNotification;
   final Duration pollInterval;
+  final Duration idleBackoffInterval;
   final bool isEnglish;
 
   Timer? _timer;
   int? _cursor;
+  int _consecutiveFailures = 0;
   bool _polling = false;
   bool _disposed = false;
 
@@ -31,14 +34,26 @@ class MeshDropInboxController {
 
   void start() {
     if (_disposed || _timer != null) return;
-    unawaited(pollOnce());
-    _timer = Timer.periodic(pollInterval, (_) => unawaited(pollOnce()));
+    unawaited(_pollAndSchedule());
   }
 
   void dispose() {
     _disposed = true;
     _timer?.cancel();
     _timer = null;
+  }
+
+  Future<void> _pollAndSchedule() async {
+    await pollOnce();
+    if (_disposed) return;
+    // Back off to idleBackoffInterval after consecutive failures (unpaired,
+    // offline, or legacy engine without drop routes) instead of polling every 3s.
+    final delay = _consecutiveFailures >= 2 ? idleBackoffInterval : pollInterval;
+    _timer?.cancel();
+    _timer = Timer(delay, () {
+      _timer = null;
+      unawaited(_pollAndSchedule());
+    });
   }
 
   Future<void> pollOnce() async {
@@ -48,6 +63,7 @@ class MeshDropInboxController {
       final since = _cursor ?? 0;
       final page = await fetchEvents(since);
       if (_disposed) return;
+      _consecutiveFailures = 0;
       // First sync only records the cursor so previously received files never replay.
       if (_cursor == null) {
         _cursor = page.cursor;
@@ -83,6 +99,7 @@ class MeshDropInboxController {
         );
       }
     } catch (_) {
+      _consecutiveFailures++;
       // Mesh unpaired, offline, or legacy engine without drop routes: stay silent.
     } finally {
       _polling = false;

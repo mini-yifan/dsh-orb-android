@@ -91,20 +91,8 @@ void main() {
     expect(bridge.signals, [true, false]);
 
     await host.proof(client, running: true);
-    final selected = container.read(activeHostProvider.notifier);
-    selected.select(HostRef.local);
-    await container.pump();
-    expect(bridge.signals, [true, false, true, false]);
-    await host.proof(client, running: true);
-    expect(bridge.signals, [true, false, true, false]);
-
-    selected.select(HostRef.local);
-    await container.pump();
-    expect(client.snapshots, hasLength(2));
-    await host.proof(client, running: true);
     await client.mux.close();
-    client.snapshots[1].complete(_running('task'));
     await container.pump();
-    expect(bridge.signals, [true, false, true, false, true, false]);
+    expect(bridge.signals, [true, false, true, false]);
   });
 }

@@ -58,8 +58,8 @@ class LocalConnectionController extends AsyncNotifier<HostConnection?> {
       final mux = state.value?.client.mux;
       if (state.hasError && !state.isLoading) {
         r.invalidateSelf();
-      } else if (mux?.state == DshConnectionState.reconnecting) {
-        mux!.reconnect();
+      } else if (mux != null && mux.state == DshConnectionState.reconnecting && mux.waitingToRetry) {
+        mux.reconnect();
       }
     });
     r.onDispose(() => unawaited(kicks.cancel()));

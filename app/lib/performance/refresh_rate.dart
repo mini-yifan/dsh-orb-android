@@ -2,10 +2,26 @@ import 'dart:async';
 import 'dart:io' show Platform;
 
 import 'package:clock/clock.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import 'performance_policy.dart';
+
+/// Marks a low-priority ambient animation (breathing cursor/dot, slow idle sprite)
+/// so [RefreshRateService] ignores frames driven exclusively by passive tickers.
+class PassiveMotionHandle {
+  bool _active = false;
+
+  void setActive(bool active) {
+    if (_active == active) return;
+    _active = active;
+    RefreshRateService.instance._adjustPassiveTickers(active ? 1 : -1);
+  }
+
+  void dispose() => setActive(false);
+}
 
 /// Tells the platform when the app wants the screen's fastest refresh rate.
 ///
@@ -66,8 +82,14 @@ class RefreshRateService {
   Duration _lastFrame = Duration.zero;
   Duration _renewedAt = Duration.zero;
   int _motionRun = 0;
+  int _passiveTickers = 0;
+  bool _passiveFrame = false;
+  bool _pointerMoved = false;
 
   RefreshRateMode get mode => _mode;
+
+  @visibleForTesting
+  int get passiveTickerCount => _passiveTickers;
 
   /// Registers the frame listener and sends the initial mode. Safe to call twice.
   void start() {
@@ -75,8 +97,30 @@ class RefreshRateService {
     _started = true;
     // Widget tests have no platform side and must not leave timers behind; the mode is
     // still sent so a test can assert the channel traffic.
-    if (!_testing) WidgetsBinding.instance.addPersistentFrameCallback(_onFrame);
+    if (!_testing) {
+      WidgetsBinding.instance.addPersistentFrameCallback(_onFrame);
+      GestureBinding.instance.pointerRouter.addGlobalRoute(_onPointerEvent);
+    }
     _sendMode();
+  }
+
+  void _onPointerEvent(PointerEvent event) {
+    if (event is PointerDownEvent ||
+        event is PointerMoveEvent ||
+        event is PointerUpEvent ||
+        event is PointerScrollEvent ||
+        event is PointerPanZoomUpdateEvent) {
+      _pointerMoved = true;
+    }
+  }
+
+  void _adjustPassiveTickers(int delta) {
+    _passiveTickers = (_passiveTickers + delta).clamp(0, 1 << 20);
+  }
+
+  /// Marks the upcoming frame as triggered by a passive source so it alone does not raise 120 Hz.
+  void markPassiveFrame() {
+    _passiveFrame = true;
   }
 
   static bool get _testing => Platform.environment.containsKey('FLUTTER_TEST');
@@ -97,7 +141,16 @@ class RefreshRateService {
   }
 
   void _onFrame(Duration timeStamp) {
+    final passiveFrame = _passiveFrame;
+    final pointerMoved = _pointerMoved;
+    _passiveFrame = false;
+    _pointerMoved = false;
     if (_mode != RefreshRateMode.auto) return;
+    final activeTickers = SchedulerBinding.instance.transientCallbackCount;
+    // Ignore frames driven solely by ambient breathers so they never pin 120 Hz.
+    if (!pointerMoved && activeTickers <= _passiveTickers && (_passiveTickers > 0 || passiveFrame)) {
+      return;
+    }
     if (_motionOnly) return _onMotionFrame(timeStamp);
     _hold(timeStamp);
     if (_active) return;
