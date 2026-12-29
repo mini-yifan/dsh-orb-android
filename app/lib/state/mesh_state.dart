@@ -653,6 +653,18 @@ class MeshApi {
         await _get('/remote-input/${_segment(nodeId)}/status', timeout: const Duration(seconds: 5)),
       );
 
+  Future<MeshRemoteAppsResult> listRemoteApps(
+    String nodeId, {
+    bool includeAll = false,
+    Duration timeout = const Duration(seconds: 15),
+  }) async => MeshRemoteAppsResult.fromJson(
+    await _get(
+      '/remote-input/${_segment(nodeId)}/apps',
+      query: includeAll ? const {'all': '1'} : null,
+      timeout: timeout,
+    ),
+  );
+
   Future<Map<String, Object?>> sendRemoteInput(
     String nodeId,
     List<Map<String, Object?>> events, {
@@ -1114,6 +1126,74 @@ class MeshRemoteInputStatus {
   final bool accessibilityGranted;
   final String transport;
   final String? reason;
+}
+
+class MeshRemoteApp {
+  const MeshRemoteApp({
+    required this.id,
+    required this.name,
+    required this.target,
+    this.isAi = true,
+    this.isDefault = false,
+    this.iconPngBase64 = '',
+  });
+
+  static const defaultDeepSeekHarness = MeshRemoteApp(
+    id: 'deepseek-harness',
+    name: 'DeepSeek Harness',
+    target: 'DeepSeek Harness',
+    isAi: true,
+    isDefault: true,
+  );
+
+  factory MeshRemoteApp.fromJson(Object? raw) {
+    final json = _record(raw);
+    return MeshRemoteApp(
+      id: _string(json['id'], 'deepseek-harness'),
+      name: _string(json['name'], 'DeepSeek Harness'),
+      target: _string(json['target']),
+      isAi: json['isAi'] == true,
+      isDefault: json['isDefault'] == true,
+      iconPngBase64: _string(json['iconPngBase64']),
+    );
+  }
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'name': name,
+    'target': target,
+    'isAi': isAi,
+    if (isDefault) 'isDefault': true,
+    if (iconPngBase64.isNotEmpty) 'iconPngBase64': iconPngBase64,
+  };
+
+  final String id;
+  final String name;
+  final String target;
+  final bool isAi;
+  final bool isDefault;
+  final String iconPngBase64;
+}
+
+class MeshRemoteAppsResult {
+  const MeshRemoteAppsResult({
+    required this.platform,
+    required this.apps,
+    this.transport = '',
+  });
+
+  factory MeshRemoteAppsResult.fromJson(Object? raw) {
+    final json = _record(raw);
+    return MeshRemoteAppsResult(
+      platform: _string(json['platform'], 'unknown'),
+      transport: _string(json['transport']),
+      apps: [for (final item in _list(json['apps'])) MeshRemoteApp.fromJson(item)],
+    );
+  }
+
+  final String platform;
+  final List<MeshRemoteApp> apps;
+  final String transport;
 }
 
 class MeshPrefs {

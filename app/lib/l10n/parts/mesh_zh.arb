@@ -287,7 +287,7 @@
   "meshRemotePadHint": "单指移动/长按拖动 · 双指右键/滚动 · 三指切桌面",
   "meshRemoteOrbLabel": "电脑悬浮球",
   "meshRemoteOrbOpened": "已切换电脑悬浮球",
-  "meshRemoteOrbDraftSent": "已填入悬浮球「{text}」",
+  "meshRemoteOrbDraftSent": "已发送给悬浮球执行「{text}」",
   "@meshRemoteOrbDraftSent": {
     "placeholders": {
       "text": {
@@ -309,7 +309,53 @@
   "meshRemoteGestureGuideTitle": "三指手势与悬浮球",
   "meshRemoteGestureGuideWin": "Windows：三指上滑多任务视图 · 下滑显示桌面 · 左右滑切换窗口",
   "meshRemoteGestureGuideMac": "macOS：三指上滑调度中心 · 下滑 App 窗口 · 左右滑切换桌面",
-  "meshRemoteOrbGuide": "悬浮球可拖到左右边缘：单击展开或收起电脑悬浮球，长按语音填入其输入框",
+  "meshRemoteOrbGuide": "悬浮球可拖到左右边缘：单击展开/收起电脑悬浮球，长按说话直接发给悬浮球 Agent 执行",
+  "meshRemoteQuickAppTitle": "快捷启动软件",
+  "meshRemoteQuickAppSubtitle": "自动扫描当前电脑已安装的 AI 软件",
+  "meshRemoteQuickAppCorner": "快捷按钮位置",
+  "meshRemoteCornerTopLeft": "左上角",
+  "meshRemoteCornerTopRight": "右上角",
+  "meshRemoteCornerBottomLeft": "左下角",
+  "meshRemoteCornerBottomRight": "右下角",
+  "meshRemoteAppPickerTitle": "选择快捷软件 · {device}",
+  "@meshRemoteAppPickerTitle": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "meshRemoteAppScanning": "正在扫描电脑上的 AI 软件…",
+  "meshRemoteAppScanFailed": "扫描失败，请确认电脑端已更新并在线",
+  "meshRemoteAppScanEmpty": "未扫描到主流 AI 软件，可展开全部应用选择",
+  "meshRemoteAppShowAll": "展开全部已装应用 / 搜索",
+  "meshRemoteAppSearchHint": "搜索电脑上的应用名称",
+  "meshRemoteAppSectionAi": "已识别的 AI 软件",
+  "meshRemoteAppSectionAll": "全部已装应用",
+  "meshRemoteAppSelected": "已切换快捷按钮为 {name}",
+  "@meshRemoteAppSelected": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "meshRemoteAppLaunched": "已唤出 {name}",
+  "@meshRemoteAppLaunched": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "meshRemoteAppLaunchFailed": "唤出 {name} 失败",
+  "@meshRemoteAppLaunchFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "meshDropReceivedTitle": "收到来自「{device}」的文件",
   "@meshDropReceivedTitle": {
     "placeholders": {

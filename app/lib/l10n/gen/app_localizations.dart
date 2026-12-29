@@ -24741,7 +24741,7 @@ abstract class L10n {
   /// No description provided for @meshRemoteOrbDraftSent.
   ///
   /// In zh, this message translates to:
-  /// **'已填入悬浮球「{text}」'**
+  /// **'已发送给悬浮球执行「{text}」'**
   String meshRemoteOrbDraftSent(String text);
 
   /// No description provided for @meshRemoteOrbUnavailable.
@@ -24831,8 +24831,116 @@ abstract class L10n {
   /// No description provided for @meshRemoteOrbGuide.
   ///
   /// In zh, this message translates to:
-  /// **'悬浮球可拖到左右边缘：单击展开或收起电脑悬浮球，长按语音填入其输入框'**
+  /// **'悬浮球可拖到左右边缘：单击展开/收起电脑悬浮球，长按说话直接发给悬浮球 Agent 执行'**
   String get meshRemoteOrbGuide;
+
+  /// No description provided for @meshRemoteQuickAppTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'快捷启动软件'**
+  String get meshRemoteQuickAppTitle;
+
+  /// No description provided for @meshRemoteQuickAppSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动扫描当前电脑已安装的 AI 软件'**
+  String get meshRemoteQuickAppSubtitle;
+
+  /// No description provided for @meshRemoteQuickAppCorner.
+  ///
+  /// In zh, this message translates to:
+  /// **'快捷按钮位置'**
+  String get meshRemoteQuickAppCorner;
+
+  /// No description provided for @meshRemoteCornerTopLeft.
+  ///
+  /// In zh, this message translates to:
+  /// **'左上角'**
+  String get meshRemoteCornerTopLeft;
+
+  /// No description provided for @meshRemoteCornerTopRight.
+  ///
+  /// In zh, this message translates to:
+  /// **'右上角'**
+  String get meshRemoteCornerTopRight;
+
+  /// No description provided for @meshRemoteCornerBottomLeft.
+  ///
+  /// In zh, this message translates to:
+  /// **'左下角'**
+  String get meshRemoteCornerBottomLeft;
+
+  /// No description provided for @meshRemoteCornerBottomRight.
+  ///
+  /// In zh, this message translates to:
+  /// **'右下角'**
+  String get meshRemoteCornerBottomRight;
+
+  /// No description provided for @meshRemoteAppPickerTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择快捷软件 · {device}'**
+  String meshRemoteAppPickerTitle(String device);
+
+  /// No description provided for @meshRemoteAppScanning.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在扫描电脑上的 AI 软件…'**
+  String get meshRemoteAppScanning;
+
+  /// No description provided for @meshRemoteAppScanFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'扫描失败，请确认电脑端已更新并在线'**
+  String get meshRemoteAppScanFailed;
+
+  /// No description provided for @meshRemoteAppScanEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'未扫描到主流 AI 软件，可展开全部应用选择'**
+  String get meshRemoteAppScanEmpty;
+
+  /// No description provided for @meshRemoteAppShowAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'展开全部已装应用 / 搜索'**
+  String get meshRemoteAppShowAll;
+
+  /// No description provided for @meshRemoteAppSearchHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索电脑上的应用名称'**
+  String get meshRemoteAppSearchHint;
+
+  /// No description provided for @meshRemoteAppSectionAi.
+  ///
+  /// In zh, this message translates to:
+  /// **'已识别的 AI 软件'**
+  String get meshRemoteAppSectionAi;
+
+  /// No description provided for @meshRemoteAppSectionAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部已装应用'**
+  String get meshRemoteAppSectionAll;
+
+  /// No description provided for @meshRemoteAppSelected.
+  ///
+  /// In zh, this message translates to:
+  /// **'已切换快捷按钮为 {name}'**
+  String meshRemoteAppSelected(String name);
+
+  /// No description provided for @meshRemoteAppLaunched.
+  ///
+  /// In zh, this message translates to:
+  /// **'已唤出 {name}'**
+  String meshRemoteAppLaunched(String name);
+
+  /// No description provided for @meshRemoteAppLaunchFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'唤出 {name} 失败'**
+  String meshRemoteAppLaunchFailed(String name);
 
   /// No description provided for @meshDropReceivedTitle.
   ///

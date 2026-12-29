@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -50,6 +52,8 @@ class MeshTouchpadPage extends ConsumerStatefulWidget {
 
 enum _VoiceTarget { cursor, orb }
 
+enum _QuickAppCorner { topLeft, topRight, bottomLeft, bottomRight }
+
 /// Calibrated direct waveforms for the remote touchpad so Android 12 linear motors
 /// (e.g. OnePlus 7 Pro) produce genuinely distinct shallow taps vs deep long presses.
 enum _PadFeel {
@@ -93,6 +97,8 @@ class _MeshTouchpadPageState extends ConsumerState<MeshTouchpadPage>
   static const _prefTapToClick = 'mesh_touchpad_tap_to_click';
   static const _prefOrbOnRight = 'mesh_touchpad_orb_on_right';
   static const _prefOrbYFrac = 'mesh_touchpad_orb_y_frac';
+  static const _prefAppBtnCorner = 'mesh_touchpad_app_btn_corner';
+  static const _prefCustomApps = 'mesh_touchpad_custom_apps_v1';
 
   static const _peerPollInterval = Duration(seconds: 8);
   static const _moveMinInterval = Duration(milliseconds: 20);
@@ -128,6 +134,11 @@ class _MeshTouchpadPageState extends ConsumerState<MeshTouchpadPage>
   bool _tapToClick = true;
   bool _orbOnRight = true;
   double _orbYFrac = 0.52;
+  _QuickAppCorner _appBtnCorner = _QuickAppCorner.bottomLeft;
+  final Map<String, MeshRemoteApp> _customApps = {};
+  final Map<int, Uint8List> _iconBytesCache = {};
+  final Set<String> _iconHydratingNodes = {};
+  bool _launchingApp = false;
 
   // Coalesced in-flight dispatcher state (never queues unbounded requests).
   double _pendingDx = 0;
@@ -303,6 +314,25 @@ class _MeshTouchpadPageState extends ConsumerState<MeshTouchpadPage>
     try {
       final prefs = await SharedPreferences.getInstance();
       if (!mounted) return;
+      final cornerName = prefs.getString(_prefAppBtnCorner);
+      final parsedCorner = _QuickAppCorner.values.firstWhere(
+        (c) => c.name == cornerName,
+        orElse: () => _QuickAppCorner.bottomLeft,
+      );
+      final rawApps = prefs.getString(_prefCustomApps);
+      final loadedApps = <String, MeshRemoteApp>{};
+      if (rawApps != null && rawApps.isNotEmpty) {
+        try {
+          final decoded = jsonDecode(rawApps);
+          if (decoded is Map) {
+            for (final entry in decoded.entries) {
+              if (entry.key is String && entry.value is Map) {
+                loadedApps[entry.key as String] = MeshRemoteApp.fromJson(entry.value);
+              }
+            }
+          }
+        } catch (_) {}
+      }
       setState(() {
         _pointerSpeed = (prefs.getDouble(_prefPointerSpeed) ?? 1.4).clamp(0.5, 3.0);
         _scrollSpeed = (prefs.getDouble(_prefScrollSpeed) ?? 1.0).clamp(0.5, 2.5);
@@ -310,8 +340,13 @@ class _MeshTouchpadPageState extends ConsumerState<MeshTouchpadPage>
         _tapToClick = prefs.getBool(_prefTapToClick) ?? true;
         _orbOnRight = prefs.getBool(_prefOrbOnRight) ?? true;
         _orbYFrac = (prefs.getDouble(_prefOrbYFrac) ?? 0.52).clamp(0.14, 0.86);
+        _appBtnCorner = parsedCorner;
+        _customApps
+          ..clear()
+          ..addAll(loadedApps);
       });
     } catch (_) {}
+    unawaited(_hydrateActiveAppIcon());
   }
 
   Future<void> _savePrefs() async {
@@ -323,8 +358,122 @@ class _MeshTouchpadPageState extends ConsumerState<MeshTouchpadPage>
       await prefs.setBool(_prefTapToClick, _tapToClick);
       await prefs.setBool(_prefOrbOnRight, _orbOnRight);
       await prefs.setDouble(_prefOrbYFrac, _orbYFrac);
+      await prefs.setString(_prefAppBtnCorner, _appBtnCorner.name);
+      await prefs.setString(
+        _prefCustomApps,
+        jsonEncode({for (final e in _customApps.entries) e.key: e.value.toJson()}),
+      );
     } catch (_) {}
   }
+
+  MeshRemoteApp get _activeQuickApp =>
+      _customApps[_activeNodeId] ?? MeshRemoteApp.defaultDeepSeekHarness;
+
+  Uint8List? _decodeIcon(String base64Str) {
+    if (base64Str.isEmpty) return null;
+    final key = base64Str.hashCode;
+    final cached = _iconBytesCache[key];
+    if (cached != null) return cached;
+    try {
+      final bytes = base64Decode(base64Str);
+      _iconBytesCache[key] = bytes;
+      return bytes;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _hydrateActiveAppIcon() async {
+    final nodeId = _activeNodeId;
+    if (nodeId.isEmpty || _iconHydratingNodes.contains(nodeId)) return;
+    final current = _customApps[nodeId] ?? MeshRemoteApp.defaultDeepSeekHarness;
+    if (current.iconPngBase64.isNotEmpty) return;
+    final api = ref.read(meshApiProvider) ?? _api;
+    if (api == null) return;
+    _iconHydratingNodes.add(nodeId);
+    final gen = _generation;
+    try {
+      final res = await api.listRemoteApps(nodeId, includeAll: false);
+      if (!mounted || gen != _generation || nodeId != _activeNodeId) return;
+      final match = res.apps.where((a) => a.id == current.id).firstOrNull;
+      if (match != null && match.iconPngBase64.isNotEmpty) {
+        setState(() {
+          _customApps[nodeId] = match;
+        });
+        unawaited(_savePrefs());
+      }
+    } catch (_) {
+      // Quiet optional icon hydration.
+    }
+  }
+
+  Future<void> _launchQuickApp() async {
+    if (_launchingApp) return;
+    final app = _activeQuickApp;
+    final nodeId = _activeNodeId;
+    final gen = _generation;
+    final api = ref.read(meshApiProvider) ?? _api;
+    if (api == null || nodeId.isEmpty) return;
+    _padHaptic(_PadFeel.orbTap);
+    setState(() => _launchingApp = true);
+    try {
+      final result = await api.sendRemoteInput(nodeId, [
+        {
+          'type': 'app',
+          'action': 'launch',
+          'appId': app.id,
+          if (app.target.isNotEmpty) 'target': app.target,
+          'name': app.name,
+        },
+      ]);
+      if (!mounted || gen != _generation) return;
+      _applySendResult(result);
+      final warning = result['warning'];
+      if (warning == 'app_unavailable' || warning == 'unsupported_platform') {
+        _showToast(context.l10n.meshRemoteAppLaunchFailed(app.name));
+      } else {
+        _showToast(context.l10n.meshRemoteAppLaunched(app.name));
+      }
+    } catch (error) {
+      if (!mounted || gen != _generation) return;
+      final warning = _warningForError(error);
+      if (warning != null) {
+        setState(() => _warning = warning);
+      } else {
+        _showToast(context.l10n.meshRemoteAppLaunchFailed(app.name));
+      }
+    } finally {
+      if (mounted) setState(() => _launchingApp = false);
+    }
+  }
+
+  bool _appCornerMatchesOrbSide() => switch (_appBtnCorner) {
+    _QuickAppCorner.topLeft || _QuickAppCorner.bottomLeft => !_orbOnRight,
+    _QuickAppCorner.topRight || _QuickAppCorner.bottomRight => _orbOnRight,
+  };
+
+  (double, double) _orbVerticalBounds(double height) {
+    const edgePad = 12.0;
+    const gap = 10.0;
+    final sameSide = _appCornerMatchesOrbSide();
+    final isTopCorner = _appBtnCorner == _QuickAppCorner.topLeft ||
+        _appBtnCorner == _QuickAppCorner.topRight;
+    final isBottomCorner = _appBtnCorner == _QuickAppCorner.bottomLeft ||
+        _appBtnCorner == _QuickAppCorner.bottomRight;
+    final minTop = sameSide && isTopCorner ? edgePad + _orbSize + gap : edgePad;
+    final rawMax = math.max(edgePad, height - _orbSize - edgePad);
+    final maxTop = sameSide && isBottomCorner
+        ? math.max(minTop, rawMax - _orbSize - gap)
+        : rawMax;
+    return (minTop, maxTop);
+  }
+
+  String _cornerLabel(L10n l10n, _QuickAppCorner corner) => switch (corner) {
+    _QuickAppCorner.topLeft => l10n.meshRemoteCornerTopLeft,
+    _QuickAppCorner.topRight => l10n.meshRemoteCornerTopRight,
+    _QuickAppCorner.bottomLeft => l10n.meshRemoteCornerBottomLeft,
+    _QuickAppCorner.bottomRight => l10n.meshRemoteCornerBottomRight,
+  };
 
   Future<void> _refreshPeers() async {
     final api = ref.read(meshApiProvider);
@@ -422,6 +571,7 @@ class _MeshTouchpadPageState extends ConsumerState<MeshTouchpadPage>
       _touchGlowPos = null;
     });
     unawaited(_probeActiveStatus());
+    unawaited(_hydrateActiveAppIcon());
   }
 
   void _releaseAllOnNode(String nodeId, {bool fromDispose = false}) {
@@ -605,7 +755,7 @@ class _MeshTouchpadPageState extends ConsumerState<MeshTouchpadPage>
     if (api == null || nodeId.isEmpty) return;
     try {
       final result = await api.sendRemoteInput(nodeId, [
-        {'type': 'orb', 'action': 'draft', 'text': text},
+        {'type': 'orb', 'action': 'send', 'text': text},
       ]);
       if (!mounted || gen != _generation) return;
       _applySendResult(result);
@@ -928,8 +1078,8 @@ class _MeshTouchpadPageState extends ConsumerState<MeshTouchpadPage>
       final baseLeft = _orbOnRight
           ? _padSize.width - _orbSize - _orbEdgeMargin
           : _orbEdgeMargin;
-      final baseTop = (_orbYFrac * _padSize.height - _orbSize / 2)
-          .clamp(12.0, math.max(12.0, _padSize.height - _orbSize - 12.0));
+      final (minTop, maxTop) = _orbVerticalBounds(_padSize.height);
+      final baseTop = (_orbYFrac * _padSize.height - _orbSize / 2).clamp(minTop, maxTop);
       setState(() {
         _orbDragPos = Offset(
           (baseLeft + offset.dx).clamp(4.0, math.max(4.0, _padSize.width - _orbSize - 4.0)),
@@ -1096,13 +1246,17 @@ class _MeshTouchpadPageState extends ConsumerState<MeshTouchpadPage>
     final l10n = context.l10n;
     await showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       showDragHandle: true,
       builder: (sheetContext) => StatefulBuilder(
         builder: (context, setSheetState) {
           final theme = Theme.of(context);
+          final scheme = theme.colorScheme;
+          final currentApp = _activeQuickApp;
+          final iconBytes = _decodeIcon(currentApp.iconPngBase64);
           return SafeArea(
             top: false,
-            child: Padding(
+            child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -1112,7 +1266,90 @@ class _MeshTouchpadPageState extends ConsumerState<MeshTouchpadPage>
                     l10n.meshRemoteSettingsTitle,
                     style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
+                  Material(
+                    color: scheme.surfaceContainerHigh,
+                    borderRadius: BorderRadius.circular(14),
+                    child: InkWell(
+                      key: const ValueKey('settings_quick_app_tile'),
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () async {
+                        await _openAppPickerSheet();
+                        if (sheetContext.mounted) setSheetState(() {});
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        child: Row(
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(10),
+                              child: SizedBox(
+                                width: 34,
+                                height: 34,
+                                child: iconBytes != null
+                                    ? Image.memory(iconBytes, fit: BoxFit.cover, gaplessPlayback: true)
+                                    : ColoredBox(
+                                        color: scheme.primaryContainer,
+                                        child: Icon(AppIcons.askAi, size: 18, color: scheme.primary),
+                                      ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    l10n.meshRemoteQuickAppTitle,
+                                    style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                                  ),
+                                  Text(
+                                    '${currentApp.name} · ${l10n.meshRemoteQuickAppSubtitle}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Icon(AppIcons.disclosure, size: 18, color: scheme.onSurfaceVariant),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    l10n.meshRemoteQuickAppCorner,
+                    style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      for (var i = 0; i < _QuickAppCorner.values.length; i++) ...[
+                        if (i > 0) const SizedBox(width: 6),
+                        Expanded(
+                          child: _ShortcutChip(
+                            key: ValueKey('quick_app_corner_${_QuickAppCorner.values[i].name}'),
+                            label: _cornerLabel(l10n, _QuickAppCorner.values[i]),
+                            selected: _appBtnCorner == _QuickAppCorner.values[i],
+                            compact: true,
+                            fillWidth: true,
+                            onTap: () {
+                              final next = _QuickAppCorner.values[i];
+                              _padHaptic(_PadFeel.key);
+                              setSheetState(() => _appBtnCorner = next);
+                              setState(() => _appBtnCorner = next);
+                              unawaited(_savePrefs());
+                            },
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const Divider(height: 24),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -1207,6 +1444,34 @@ class _MeshTouchpadPageState extends ConsumerState<MeshTouchpadPage>
         },
       ),
     );
+  }
+
+  Future<void> _openAppPickerSheet() async {
+    final l10n = context.l10n;
+    final nodeId = _activeNodeId;
+    final deviceName = _activeNode?.name ?? nodeId;
+    final api = ref.read(meshApiProvider) ?? _api;
+    if (api == null || nodeId.isEmpty) return;
+
+    final picked = await showModalBottomSheet<MeshRemoteApp>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _AppPickerSheet(
+        api: api,
+        nodeId: nodeId,
+        deviceName: deviceName,
+        currentAppId: (_customApps[nodeId] ?? MeshRemoteApp.defaultDeepSeekHarness).id,
+        decodeIcon: _decodeIcon,
+      ),
+    );
+    if (picked == null || !mounted) return;
+    _padHaptic(_PadFeel.switchDevice);
+    setState(() {
+      _customApps[nodeId] = picked;
+    });
+    unawaited(_savePrefs());
+    _showToast(l10n.meshRemoteAppSelected(picked.name));
   }
 
   // ── UI Build ───────────────────────────────────────────────────────────────
@@ -2005,9 +2270,15 @@ class _MeshTouchpadPageState extends ConsumerState<MeshTouchpadPage>
               builder: (context, constraints) {
                 _padSize = constraints.biggest;
                 final maxLeft = math.max(_orbEdgeMargin, _padSize.width - _orbSize - _orbEdgeMargin);
-                final maxTop = math.max(12.0, _padSize.height - _orbSize - 12.0);
+                final (minOrbTop, maxOrbTop) = _orbVerticalBounds(_padSize.height);
                 final orbLeft = _orbDragPos?.dx ?? (_orbOnRight ? maxLeft : _orbEdgeMargin);
-                final orbTop = _orbDragPos?.dy ?? (_orbYFrac * _padSize.height - _orbSize / 2).clamp(12.0, maxTop);
+                final orbTop = _orbDragPos?.dy ?? (_orbYFrac * _padSize.height - _orbSize / 2).clamp(minOrbTop, maxOrbTop);
+                final quickApp = _activeQuickApp;
+                final quickAppBytes = _decodeIcon(quickApp.iconPngBase64);
+                final appIsRight = _appBtnCorner == _QuickAppCorner.topRight ||
+                    _appBtnCorner == _QuickAppCorner.bottomRight;
+                final appIsBottom = _appBtnCorner == _QuickAppCorner.bottomLeft ||
+                    _appBtnCorner == _QuickAppCorner.bottomRight;
                 return Stack(
                   fit: StackFit.expand,
                   children: [
@@ -2117,7 +2388,69 @@ class _MeshTouchpadPageState extends ConsumerState<MeshTouchpadPage>
                         ),
                       ),
                     ),
-                    // Draggable mini floating ball (tap=pin PC orb, hold=voice to PC orb, drag=snap L/R).
+                    // Customizable AI app quick-launch button (default bottom-left, configurable to 4 corners).
+                    Positioned(
+                      left: appIsRight ? null : _orbEdgeMargin,
+                      right: appIsRight ? _orbEdgeMargin : null,
+                      top: appIsBottom ? null : 12.0,
+                      bottom: appIsBottom ? 12.0 : null,
+                      child: Listener(
+                        behavior: HitTestBehavior.opaque,
+                        child: Semantics(
+                          button: true,
+                          label: quickApp.name,
+                          child: Material(
+                            color: scheme.surfaceContainerHighest.withValues(alpha: 0.94),
+                            elevation: 3,
+                            shadowColor: Colors.black.withValues(alpha: 0.18),
+                            borderRadius: BorderRadius.circular(14),
+                            child: InkWell(
+                              key: const ValueKey('touchpad_quick_app_button'),
+                              borderRadius: BorderRadius.circular(14),
+                              onTap: _launchingApp ? null : () => unawaited(_launchQuickApp()),
+                              child: Container(
+                                width: _orbSize,
+                                height: _orbSize,
+                                padding: quickAppBytes != null ? EdgeInsets.zero : const EdgeInsets.all(10),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(
+                                    color: scheme.outlineVariant.withValues(alpha: 0.65),
+                                    width: 1.0,
+                                  ),
+                                ),
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(13),
+                                  child: _launchingApp
+                                      ? Center(
+                                          child: SizedBox(
+                                            width: 18,
+                                            height: 18,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: scheme.primary,
+                                            ),
+                                          ),
+                                        )
+                                      : quickAppBytes != null
+                                      ? Image.memory(
+                                          quickAppBytes,
+                                          fit: BoxFit.cover,
+                                          gaplessPlayback: true,
+                                        )
+                                      : Icon(
+                                          AppIcons.askAi,
+                                          size: 22,
+                                          color: scheme.primary,
+                                        ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    // Draggable mini floating ball (tap=toggle PC orb, hold=direct voice execute, drag=snap L/R).
                     AnimatedPositioned(
                       duration: _orbDragging ? Duration.zero : const Duration(milliseconds: 180),
                       curve: Curves.easeOutCubic,
@@ -2586,6 +2919,7 @@ class _ShortcutTile extends StatelessWidget {
 
 class _ShortcutChip extends StatelessWidget {
   const _ShortcutChip({
+    super.key,
     required this.label,
     required this.onTap,
     this.selected = false,
@@ -2634,6 +2968,309 @@ class _ShortcutChip extends StatelessWidget {
               color: selected ? scheme.onPrimaryContainer : scheme.onSurface,
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AppPickerSheet extends StatefulWidget {
+  const _AppPickerSheet({
+    required this.api,
+    required this.nodeId,
+    required this.deviceName,
+    required this.currentAppId,
+    required this.decodeIcon,
+  });
+
+  final MeshApi api;
+  final String nodeId;
+  final String deviceName;
+  final String currentAppId;
+  final Uint8List? Function(String base64) decodeIcon;
+
+  @override
+  State<_AppPickerSheet> createState() => _AppPickerSheetState();
+}
+
+class _AppPickerSheetState extends State<_AppPickerSheet> {
+  final _searchController = TextEditingController();
+  bool _loading = true;
+  bool _showingAll = false;
+  bool _loadingAll = false;
+  String? _error;
+  List<MeshRemoteApp> _aiApps = const [];
+  List<MeshRemoteApp> _otherApps = const [];
+  String _query = '';
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadApps(includeAll: false));
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadApps({required bool includeAll}) async {
+    setState(() {
+      if (includeAll) {
+        _loadingAll = true;
+      } else {
+        _loading = true;
+      }
+      _error = null;
+    });
+    try {
+      final res = await widget.api.listRemoteApps(widget.nodeId, includeAll: includeAll);
+      if (!mounted) return;
+      setState(() {
+        _aiApps = res.apps.where((a) => a.isAi).toList();
+        if (includeAll) {
+          _otherApps = res.apps.where((a) => !a.isAi).toList();
+          _showingAll = true;
+          _loadingAll = false;
+        } else {
+          _loading = false;
+        }
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _error = context.l10n.meshRemoteAppScanFailed;
+        _loading = false;
+        _loadingAll = false;
+      });
+    }
+  }
+
+  Widget _buildGrid(List<MeshRemoteApp> items, ThemeData theme, ColorScheme scheme) => GridView.builder(
+    shrinkWrap: true,
+    physics: const NeverScrollableScrollPhysics(),
+    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+      crossAxisCount: 3,
+      mainAxisSpacing: 10,
+      crossAxisSpacing: 10,
+      childAspectRatio: 0.96,
+    ),
+    itemCount: items.length,
+    itemBuilder: (_, idx) {
+      final app = items[idx];
+      final selected = app.id == widget.currentAppId;
+      final bytes = widget.decodeIcon(app.iconPngBase64);
+      return Material(
+        color: selected ? scheme.primaryContainer : scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          key: ValueKey('picker_app_${app.id}'),
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => Navigator.of(context).pop(app),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: selected
+                    ? scheme.primary.withValues(alpha: 0.7)
+                    : scheme.outlineVariant.withValues(alpha: 0.45),
+                width: selected ? 1.4 : 0.8,
+              ),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(11),
+                      child: SizedBox(
+                        width: 42,
+                        height: 42,
+                        child: bytes != null
+                            ? Image.memory(bytes, fit: BoxFit.cover, gaplessPlayback: true)
+                            : ColoredBox(
+                                color: scheme.surfaceContainerHighest,
+                                child: Icon(AppIcons.computer, size: 22, color: scheme.onSurfaceVariant),
+                              ),
+                      ),
+                    ),
+                    if (selected)
+                      Positioned(
+                        right: -4,
+                        top: -4,
+                        child: Container(
+                          width: 18,
+                          height: 18,
+                          decoration: BoxDecoration(
+                            color: scheme.primary,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(AppIcons.done, size: 12, color: scheme.onPrimary),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  app.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    color: selected ? scheme.onPrimaryContainer : scheme.onSurface,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    },
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final trimmed = _query.trim().toLowerCase();
+    final filteredAi = trimmed.isEmpty
+        ? _aiApps
+        : _aiApps.where((a) => a.name.toLowerCase().contains(trimmed) || a.id.toLowerCase().contains(trimmed)).toList();
+    final filteredOther = trimmed.isEmpty
+        ? _otherApps
+        : _otherApps.where((a) => a.name.toLowerCase().contains(trimmed) || a.id.toLowerCase().contains(trimmed)).toList();
+
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.74,
+      minChildSize: 0.45,
+      maxChildSize: 0.92,
+      builder: (_, scrollController) => SafeArea(
+        top: false,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 12, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      l10n.meshRemoteAppPickerTitle(widget.deviceName),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+                    icon: const Icon(AppIcons.close, size: 20),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ],
+              ),
+            ),
+            if (_showingAll)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                child: TextField(
+                  key: const ValueKey('quick_app_search'),
+                  controller: _searchController,
+                  onChanged: (v) => setState(() => _query = v),
+                  decoration: InputDecoration(
+                    hintText: l10n.meshRemoteAppSearchHint,
+                    prefixIcon: const Icon(AppIcons.search, size: 18),
+                    filled: true,
+                    fillColor: scheme.surfaceContainerHigh,
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                ),
+              ),
+            Expanded(
+              child: _loading
+                  ? Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const CircularProgressIndicator(),
+                          const SizedBox(height: 12),
+                          Text(l10n.meshRemoteAppScanning, style: theme.textTheme.bodySmall),
+                        ],
+                      ),
+                    )
+                  : _error != null
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(AppIcons.warning, size: 28, color: scheme.error),
+                            const SizedBox(height: 8),
+                            Text(_error!, textAlign: TextAlign.center, style: theme.textTheme.bodyMedium),
+                            const SizedBox(height: 12),
+                            FilledButton.tonalIcon(
+                              onPressed: () => unawaited(_loadApps(includeAll: _showingAll)),
+                              icon: const Icon(AppIcons.refresh, size: 16),
+                              label: Text(l10n.meshRefresh),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : ListView(
+                      controller: scrollController,
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+                      children: [
+                        if (filteredAi.isNotEmpty) ...[
+                          _ShortcutSectionLabel(l10n.meshRemoteAppSectionAi),
+                          const SizedBox(height: 8),
+                          _buildGrid(filteredAi, theme, scheme),
+                        ] else if (!_showingAll) ...[
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 20),
+                            child: Text(
+                              l10n.meshRemoteAppScanEmpty,
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                            ),
+                          ),
+                        ],
+                        if (_showingAll && filteredOther.isNotEmpty) ...[
+                          const SizedBox(height: 18),
+                          _ShortcutSectionLabel(l10n.meshRemoteAppSectionAll),
+                          const SizedBox(height: 8),
+                          _buildGrid(filteredOther, theme, scheme),
+                        ],
+                        if (!_showingAll) ...[
+                          const SizedBox(height: 16),
+                          OutlinedButton.icon(
+                            key: const ValueKey('quick_app_show_all'),
+                            onPressed: _loadingAll ? null : () => unawaited(_loadApps(includeAll: true)),
+                            icon: _loadingAll
+                                ? const SizedBox(
+                                    width: 14,
+                                    height: 14,
+                                    child: CircularProgressIndicator(strokeWidth: 2),
+                                  )
+                                : const Icon(AppIcons.search, size: 18),
+                            label: Text(l10n.meshRemoteAppShowAll),
+                          ),
+                        ],
+                      ],
+                    ),
+            ),
+          ],
         ),
       ),
     );

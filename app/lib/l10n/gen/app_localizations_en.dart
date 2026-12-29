@@ -14033,7 +14033,7 @@ class L10nEn extends L10n {
 
   @override
   String meshRemoteOrbDraftSent(String text) {
-    return 'Sent to ball: \"$text\"';
+    return 'Sent to ball Agent: \"$text\"';
   }
 
   @override
@@ -14080,7 +14080,69 @@ class L10nEn extends L10n {
       'macOS: 3-finger up Mission Control · down App Exposé · left/right switch Spaces';
 
   @override
-  String get meshRemoteOrbGuide => 'Drag the orb left/right: tap to toggle the PC ball, hold to dictate into its input';
+  String get meshRemoteOrbGuide => 'Drag orb left/right: tap to toggle PC ball, hold to speak directly to ball Agent';
+
+  @override
+  String get meshRemoteQuickAppTitle => 'Quick-launch AI app';
+
+  @override
+  String get meshRemoteQuickAppSubtitle => 'Auto-scan AI apps installed on this computer';
+
+  @override
+  String get meshRemoteQuickAppCorner => 'Quick-launch button corner';
+
+  @override
+  String get meshRemoteCornerTopLeft => 'Top Left';
+
+  @override
+  String get meshRemoteCornerTopRight => 'Top Right';
+
+  @override
+  String get meshRemoteCornerBottomLeft => 'Bottom Left';
+
+  @override
+  String get meshRemoteCornerBottomRight => 'Bottom Right';
+
+  @override
+  String meshRemoteAppPickerTitle(String device) {
+    return 'Choose Quick App · $device';
+  }
+
+  @override
+  String get meshRemoteAppScanning => 'Scanning AI apps on computer…';
+
+  @override
+  String get meshRemoteAppScanFailed => 'Scan failed. Make sure the desktop plugin is updated and online.';
+
+  @override
+  String get meshRemoteAppScanEmpty => 'No mainstream AI apps found. Show all installed apps below.';
+
+  @override
+  String get meshRemoteAppShowAll => 'Show all installed apps / Search';
+
+  @override
+  String get meshRemoteAppSearchHint => 'Search installed apps';
+
+  @override
+  String get meshRemoteAppSectionAi => 'Detected AI Apps';
+
+  @override
+  String get meshRemoteAppSectionAll => 'All Installed Apps';
+
+  @override
+  String meshRemoteAppSelected(String name) {
+    return 'Quick button set to $name';
+  }
+
+  @override
+  String meshRemoteAppLaunched(String name) {
+    return 'Opened $name';
+  }
+
+  @override
+  String meshRemoteAppLaunchFailed(String name) {
+    return 'Could not open $name';
+  }
 
   @override
   String meshDropReceivedTitle(String device) {

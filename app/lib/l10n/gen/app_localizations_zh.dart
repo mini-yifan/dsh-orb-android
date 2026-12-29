@@ -13297,7 +13297,7 @@ class L10nZh extends L10n {
 
   @override
   String meshRemoteOrbDraftSent(String text) {
-    return '已填入悬浮球「$text」';
+    return '已发送给悬浮球执行「$text」';
   }
 
   @override
@@ -13343,7 +13343,69 @@ class L10nZh extends L10n {
   String get meshRemoteGestureGuideMac => 'macOS：三指上滑调度中心 · 下滑 App 窗口 · 左右滑切换桌面';
 
   @override
-  String get meshRemoteOrbGuide => '悬浮球可拖到左右边缘：单击展开或收起电脑悬浮球，长按语音填入其输入框';
+  String get meshRemoteOrbGuide => '悬浮球可拖到左右边缘：单击展开/收起电脑悬浮球，长按说话直接发给悬浮球 Agent 执行';
+
+  @override
+  String get meshRemoteQuickAppTitle => '快捷启动软件';
+
+  @override
+  String get meshRemoteQuickAppSubtitle => '自动扫描当前电脑已安装的 AI 软件';
+
+  @override
+  String get meshRemoteQuickAppCorner => '快捷按钮位置';
+
+  @override
+  String get meshRemoteCornerTopLeft => '左上角';
+
+  @override
+  String get meshRemoteCornerTopRight => '右上角';
+
+  @override
+  String get meshRemoteCornerBottomLeft => '左下角';
+
+  @override
+  String get meshRemoteCornerBottomRight => '右下角';
+
+  @override
+  String meshRemoteAppPickerTitle(String device) {
+    return '选择快捷软件 · $device';
+  }
+
+  @override
+  String get meshRemoteAppScanning => '正在扫描电脑上的 AI 软件…';
+
+  @override
+  String get meshRemoteAppScanFailed => '扫描失败，请确认电脑端已更新并在线';
+
+  @override
+  String get meshRemoteAppScanEmpty => '未扫描到主流 AI 软件，可展开全部应用选择';
+
+  @override
+  String get meshRemoteAppShowAll => '展开全部已装应用 / 搜索';
+
+  @override
+  String get meshRemoteAppSearchHint => '搜索电脑上的应用名称';
+
+  @override
+  String get meshRemoteAppSectionAi => '已识别的 AI 软件';
+
+  @override
+  String get meshRemoteAppSectionAll => '全部已装应用';
+
+  @override
+  String meshRemoteAppSelected(String name) {
+    return '已切换快捷按钮为 $name';
+  }
+
+  @override
+  String meshRemoteAppLaunched(String name) {
+    return '已唤出 $name';
+  }
+
+  @override
+  String meshRemoteAppLaunchFailed(String name) {
+    return '唤出 $name 失败';
+  }
 
   @override
   String meshDropReceivedTitle(String device) {

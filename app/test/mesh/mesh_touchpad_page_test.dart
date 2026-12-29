@@ -18,6 +18,29 @@ class _RecordingMeshApi extends MeshApi {
   final List<MeshNode> peers;
   final List<(String nodeId, List<Map<String, Object?>> events)> sent = [];
   final List<String> probed = [];
+  final List<(String nodeId, bool includeAll)> listedApps = [];
+
+  @override
+  Future<MeshRemoteAppsResult> listRemoteApps(
+    String nodeId, {
+    bool includeAll = false,
+    Duration timeout = const Duration(seconds: 15),
+  }) async {
+    listedApps.add((nodeId, includeAll));
+    const ai = [
+      MeshRemoteApp(id: 'deepseek-harness', name: 'DeepSeek Harness', target: '/Applications/DeepSeek Harness.app', isAi: true, isDefault: true),
+      MeshRemoteApp(id: 'cursor', name: 'Cursor', target: '/Applications/Cursor.app', isAi: true),
+      MeshRemoteApp(id: 'antigravity', name: 'Antigravity', target: '/Applications/Antigravity.app', isAi: true),
+    ];
+    const extras = [
+      MeshRemoteApp(id: 'app-safari', name: 'Safari', target: '/Applications/Safari.app', isAi: false),
+      MeshRemoteApp(id: 'app-notes', name: 'Notes', target: '/Applications/Notes.app', isAi: false),
+    ];
+    return MeshRemoteAppsResult(
+      platform: nodeId.startsWith('mac') ? 'darwin' : 'win32',
+      apps: includeAll ? [...ai, ...extras] : ai,
+    );
+  }
 
   @override
   Future<MeshTree> tree() async => MeshTree(nodes: peers, cursor: 1);
@@ -273,7 +296,7 @@ void main() {
       isTrue,
     );
 
-    // Long press sends recognized voice directly to the desktop floating ball composer (draft only).
+    // Long press sends recognized voice directly to the desktop floating ball Agent for execution.
     api.sent.clear();
     final orbCenter = tester.getCenter(orbFinder);
     final hold = await tester.startGesture(orbCenter, pointer: 50);
@@ -286,7 +309,7 @@ void main() {
       api.sent.any(
         (e) =>
             e.$1 == 'mac-1' &&
-            e.$2.any((ev) => ev['type'] == 'orb' && ev['action'] == 'draft' && ev['text'] == '帮我整理桌面'),
+            e.$2.any((ev) => ev['type'] == 'orb' && ev['action'] == 'send' && ev['text'] == '帮我整理桌面'),
       ),
       isTrue,
     );
@@ -506,6 +529,110 @@ void main() {
     );
     expect(find.text('已发送 ⌘⇧T'), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 1200));
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  testWidgets('quick-launch button defaults to DeepSeek Harness, supports per-device AI scan, search all, and 4 corners', (tester) async {
+    usePhoneView(tester);
+    final api = _RecordingMeshApi([macPeer, winPeer]);
+    await tester.pumpWidget(
+      testApp(
+        const MeshTouchpadPage(initialNodeId: 'mac-1', initialPeers: [macPeer, winPeer]),
+        overrides: [meshApiProvider.overrideWithValue(api)],
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    // Default quick-launch button sits in bottom-left and launches DeepSeek Harness.
+    final quickBtn = find.byKey(const ValueKey('touchpad_quick_app_button'));
+    final padRect = tester.getRect(find.byKey(const ValueKey('touchpad_surface')));
+    final initBtnRect = tester.getRect(quickBtn);
+    expect(initBtnRect.left, lessThan(padRect.center.dx));
+    expect(initBtnRect.bottom, greaterThan(padRect.center.dy));
+
+    await tester.tap(quickBtn);
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(
+      api.sent.any(
+        (e) =>
+            e.$1 == 'mac-1' &&
+            e.$2.any((ev) => ev['type'] == 'app' && ev['action'] == 'launch' && ev['appId'] == 'deepseek-harness'),
+      ),
+      isTrue,
+    );
+
+    // Open Settings -> move button to top-right -> scan AI apps & pick Cursor for mac-1.
+    await tester.tap(find.byTooltip('触控板设置'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('quick_app_corner_topRight')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('settings_quick_app_tile')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('picker_app_cursor')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('quick_app_show_all')));
+    await tester.pumpAndSettle();
+    expect(api.listedApps.any((call) => call.$1 == 'mac-1' && call.$2 == true), isTrue);
+    await tester.enterText(find.byKey(const ValueKey('quick_app_search')), 'saf');
+    await tester.pump();
+    expect(find.byKey(const ValueKey('picker_app_app-safari')), findsOneWidget);
+    expect(find.byKey(const ValueKey('picker_app_cursor')), findsNothing);
+
+    await tester.enterText(find.byKey(const ValueKey('quick_app_search')), '');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('picker_app_cursor')));
+    await tester.pumpAndSettle();
+
+    // Dismiss settings sheet.
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pumpAndSettle();
+
+    // Verify button moved to top-right.
+    final movedRect = tester.getRect(quickBtn);
+    expect(movedRect.right, greaterThan(padRect.center.dx));
+    expect(movedRect.top, lessThan(padRect.center.dy));
+
+    // Tap launches Cursor on mac-1.
+    api.sent.clear();
+    await tester.tap(quickBtn);
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(
+      api.sent.any(
+        (e) => e.$1 == 'mac-1' && e.$2.any((ev) => ev['type'] == 'app' && ev['appId'] == 'cursor'),
+      ),
+      isTrue,
+    );
+
+    // Switch to win-1: stays independent (default DeepSeek Harness).
+    api.sent.clear();
+    await tester.tap(find.text('Office PC'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tap(quickBtn);
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(
+      api.sent.any(
+        (e) => e.$1 == 'win-1' && e.$2.any((ev) => ev['type'] == 'app' && ev['appId'] == 'deepseek-harness'),
+      ),
+      isTrue,
+    );
+
+    // Switch back to mac-1: restores Cursor.
+    api.sent.clear();
+    await tester.tap(find.text('MacBook Pro'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tap(quickBtn);
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(
+      api.sent.any(
+        (e) => e.$1 == 'mac-1' && e.$2.any((ev) => ev['type'] == 'app' && ev['appId'] == 'cursor'),
+      ),
+      isTrue,
+    );
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
