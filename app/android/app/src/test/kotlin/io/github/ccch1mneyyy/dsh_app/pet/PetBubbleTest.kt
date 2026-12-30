@@ -131,4 +131,42 @@ class PetBubbleTest {
             }
         }
     }
+
+    @Test fun swipeThresholdClampsAndScalesWithDensity() {
+        assertEquals(56f, BubbleSwipe.thresholdPx(100, 1f), 0.01f)
+        assertEquals(70f, BubbleSwipe.thresholdPx(200, 1f), 0.01f)
+        assertEquals(96f, BubbleSwipe.thresholdPx(400, 1f), 0.01f)
+        assertEquals(112f, BubbleSwipe.thresholdPx(200, 2f), 0.01f)
+        assertEquals(192f, BubbleSwipe.thresholdPx(800, 2f), 0.01f)
+    }
+
+    @Test fun swipeDismissesOnSlowDragOrSameDirectionFling() {
+        val density = 2f
+        val width = 400 // threshold = 140px
+        assertFalse(BubbleSwipe.shouldDismiss(139f, 0f, width, density))
+        assertTrue(BubbleSwipe.shouldDismiss(140f, 0f, width, density))
+        assertTrue(BubbleSwipe.shouldDismiss(-140f, 0f, width, density))
+
+        // Fast fling in the same direction past MIN_FLING_DP (48px).
+        assertTrue(BubbleSwipe.shouldDismiss(50f, 950f, width, density))
+        assertTrue(BubbleSwipe.shouldDismiss(-50f, -950f, width, density))
+        // Opposite velocity or too-short drag does not dismiss.
+        assertFalse(BubbleSwipe.shouldDismiss(50f, -950f, width, density))
+        assertFalse(BubbleSwipe.shouldDismiss(40f, 1500f, width, density))
+    }
+
+    @Test fun swipeDragAlphaAndDismissTravelBehavePredictably() {
+        val a0 = BubbleSwipe.dragAlpha(0f, 300, 1f)
+        val a1 = BubbleSwipe.dragAlpha(80f, 300, 1f)
+        val a2 = BubbleSwipe.dragAlpha(200f, 300, 1f)
+        val aMax = BubbleSwipe.dragAlpha(10_000f, 300, 1f)
+        assertEquals(1f, a0, 0.001f)
+        assertTrue(a1 < a0)
+        assertTrue(a2 < a1)
+        assertEquals(0.2f, aMax, 0.001f)
+
+        assertTrue(BubbleSwipe.dismissTravelPx(-10f, 300, 1f) <= -332f)
+        assertTrue(BubbleSwipe.dismissTravelPx(10f, 300, 1f) >= 332f)
+        assertTrue(BubbleSwipe.dismissTravelPx(0f, 300, 1f) >= 332f)
+    }
 }

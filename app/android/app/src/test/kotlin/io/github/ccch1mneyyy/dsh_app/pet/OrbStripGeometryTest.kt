@@ -129,4 +129,82 @@ class OrbStripGeometryTest {
         assertEquals(24, p.nearInset)
         assertEquals(96, p.startWidth)
     }
+
+    @Test
+    fun `stop button right dock is a compact 48dp square left of the pet frame`() {
+        val p = OrbStripGeometry.placeStopButton(
+            area,
+            ScreenRect(920, 1020, 1000, 1100),
+            ScreenRect(900, 1000, 1020, 1120),
+            Side.RIGHT,
+            1f,
+        )
+
+        assertEquals(900, p.strip.right)
+        assertEquals(852, p.strip.left)
+        assertEquals(48, p.strip.width)
+        assertEquals(48, p.strip.height)
+        assertEquals(1036, p.strip.top)
+        assertEquals(Side.RIGHT, p.side)
+        assertNull(p.tongue)
+        assertEquals(0, p.nearInset)
+        assertEquals(48, p.startWidth)
+        assertTrue(!p.behind)
+    }
+
+    @Test
+    fun `stop button left dock mirrors right of the pet frame`() {
+        val p = OrbStripGeometry.placeStopButton(
+            area,
+            ScreenRect(80, 1020, 160, 1100),
+            ScreenRect(60, 1000, 180, 1120),
+            Side.LEFT,
+            1f,
+        )
+
+        assertEquals(180, p.strip.left)
+        assertEquals(228, p.strip.right)
+        assertEquals(48, p.strip.width)
+        assertEquals(48, p.strip.height)
+        assertEquals(1036, p.strip.top)
+        assertEquals(Side.LEFT, p.side)
+        assertNull(p.tongue)
+    }
+
+    @Test
+    fun `stop button stays inside safe area vertically`() {
+        val top = OrbStripGeometry.placeStopButton(
+            area,
+            ScreenRect(920, 20, 1000, 60),
+            ScreenRect(900, 0, 1020, 120),
+            Side.RIGHT,
+            1f,
+        )
+        assertEquals(72, top.strip.top)
+
+        val bottom = OrbStripGeometry.placeStopButton(
+            area,
+            ScreenRect(920, 2320, 1000, 2380),
+            ScreenRect(900, 2300, 1020, 2400),
+            Side.RIGHT,
+            1f,
+        )
+        assertEquals(area.screenH - area.bottom - 12 - 48, bottom.strip.top)
+    }
+
+    @Test
+    fun `stop button scales with density`() {
+        val p = OrbStripGeometry.placeStopButton(
+            area.copy(screenW = 2160, screenH = 4800),
+            ScreenRect(1920, 2040, 2000, 2200),
+            ScreenRect(1800, 2000, 2040, 2240),
+            Side.RIGHT,
+            2f,
+        )
+
+        assertEquals(96, p.strip.width)
+        assertEquals(96, p.strip.height)
+        assertEquals(96, p.startWidth)
+        assertNull(p.tongue)
+    }
 }

@@ -193,6 +193,8 @@
     <string name="pet_go_answer">去回答</string>
     <string name="pet_go_review">去看看</string>
     <string name="pet_answer_failed">没成功，去 App 里处理</string>
+    <string name="pet_bubble_swipe_hint">左右滑动关闭</string>
+    <string name="pet_bubble_dismiss">关闭</string>
     <!-- phone -->
     <string name="phone_running">DSH 正在操作手机</string>
     <string name="phone_a11y_connecting">无障碍服务还没连上，稍等几秒再试，或到系统设置里关掉再打开。</string>

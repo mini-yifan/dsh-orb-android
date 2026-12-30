@@ -35,6 +35,7 @@ internal data class StripPlacement(
  */
 internal object OrbStripGeometry {
     const val HEIGHT_DP = 48f
+    const val STOP_SIZE_DP = 48f
     const val MAX_WIDTH_DP = 320f
     const val MARGIN_DP = 12f
     const val TONGUE_THICK_DP = 18f
@@ -97,6 +98,41 @@ internal object OrbStripGeometry {
             nearInset = nearInset,
             startWidth = startW.coerceIn(1, maxOf(1, strip.width)),
             behind = tuck > 0,
+        )
+    }
+
+    /** Compact circular stop button placed directly beside the docked pet without a tongue. */
+    fun placeStopButton(
+        area: SafeArea,
+        body: ScreenRect,
+        frame: ScreenRect,
+        side: Side,
+        density: Float,
+    ): StripPlacement {
+        val size = (STOP_SIZE_DP * density).roundToInt()
+        val margin = (MARGIN_DP * density).roundToInt()
+        val minY = area.top + margin
+        val maxY = maxOf(minY, area.screenH - area.bottom - margin - size)
+        val y = (body.centerY - size / 2).coerceIn(minY, maxY)
+        val strip = when (side) {
+            Side.RIGHT -> {
+                val near = frame.left
+                val far = maxOf(area.left + margin, near - size)
+                ScreenRect(far, y, near, y + size)
+            }
+            Side.LEFT -> {
+                val near = frame.right
+                val far = minOf(area.screenW - area.right - margin, near + size)
+                ScreenRect(near, y, far, y + size)
+            }
+        }
+        return StripPlacement(
+            strip = strip,
+            tongue = null,
+            side = side,
+            nearInset = 0,
+            startWidth = maxOf(1, strip.width),
+            behind = false,
         )
     }
 }

@@ -30,9 +30,9 @@ import kotlin.math.roundToInt
  * packs. Software drawn (the window asks for no hardware acceleration): a small view redrawn only
  * when the frame changes.
  *
- * Touch, on the body ([PetFrames.hit]): drag moves the window, one tap plays with the pet, two in a
- * row open the conversation, a long press opens the menu. A touch that starts elsewhere in a grown
- * window does nothing.
+ * Touch, on the body ([PetFrames.hit]): drag moves the window, a single tap opens/toggles the
+ * input bar (or plays with the pet while busy), two in a row open the app, a long press records
+ * voice input. A touch that starts elsewhere in a grown window does nothing.
  *
  * Tucked half past the edge, the sprite leans on it ([lean]): turned about the middle of its rest
  * frame's foot, which is where the screen ends, so only the half off screen swings past the window.
@@ -50,10 +50,10 @@ internal class PetView(context: Context, private val listener: Listener) : Frame
         fun onDrag(dx: Int, dy: Int)
         fun onDragEnd(velocityX: Float)
         fun onDragCancel()
-        /** One tap: play. ([x], [y]) is where, in 0–1 of the companion's viewport when she is shown. */
+        /** A confirmed single tap (not followed by a second tap): open input or play while busy. ([x], [y]) is where, in 0–1 of the companion's viewport when she is shown. */
         fun onPoke(leftHalf: Boolean, x: Float, y: Float)
 
-        /** The second tap of a quick pair, or the accessibility click: open the conversation. */
+        /** The second tap of a quick pair, or the accessibility click: open the app. */
         fun onTap(leftHalf: Boolean)
         fun onLongPress(rawX: Float?, rawY: Float?)
         fun onMenuMove(rawX: Float, rawY: Float)
@@ -285,17 +285,35 @@ internal class PetView(context: Context, private val listener: Listener) : Frame
     private var lastX = 0f
     private var lastY = 0f
     private var tracker: VelocityTracker? = null
+    private val doubleTapTimeoutMs = ViewConfiguration.getDoubleTapTimeout().toLong()
     private val taps = PetTaps(
-        ViewConfiguration.getDoubleTapTimeout().toLong(),
+        doubleTapTimeoutMs,
         ViewConfiguration.get(context).scaledDoubleTapSlop.toFloat(),
     )
+    private var pendingPoke: Runnable? = null
     private val longPress = Runnable {
         if (touching && !dragging) {
             longPressed = true
+            cancelPendingPoke()
             taps.clear()
             performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
             listener.onLongPress(lastX, lastY)
         }
+    }
+
+    private fun cancelPendingPoke() {
+        pendingPoke?.let(::removeCallbacks)
+        pendingPoke = null
+    }
+
+    private fun schedulePoke(left: Boolean, x: Float, y: Float) {
+        cancelPendingPoke()
+        val r = Runnable {
+            pendingPoke = null
+            listener.onPoke(left, x, y)
+        }
+        pendingPoke = r
+        postDelayed(r, doubleTapTimeoutMs)
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -305,6 +323,7 @@ internal class PetView(context: Context, private val listener: Listener) : Frame
                 // Off the body (a thought cloud, the air over a jump): not the pet's, and the rest
                 // of the gesture isn't either.
                 if (!onBody(event.x, event.y)) return false
+                cancelPendingPoke()
                 downX = event.rawX
                 downY = event.rawY
                 lastX = downX
@@ -325,6 +344,7 @@ internal class PetView(context: Context, private val listener: Listener) : Frame
                 val dy = event.rawY - downY
                 if (!dragging && !longPressed && (abs(dx) > slop || abs(dy) > slop)) {
                     dragging = true
+                    cancelPendingPoke()
                     taps.clear()
                     removeCallbacks(longPress)
                     listener.onDragStart()
@@ -344,13 +364,14 @@ internal class PetView(context: Context, private val listener: Listener) : Frame
                         // Left and right halves split at the body's centre line (anchor.x), not the window's.
                         val left = event.x + frame.left < if (size != null) width / 2f else
                             (sprites?.let { (it.pack.anchorX - it.window.x) * it.screenScale } ?: (width / 2f))
-                        if (taps.second(event.downTime, event.eventTime, event.rawX, event.rawY)) listener.onTap(left)
-                        else if (size == null) listener.onPoke(left, 0.5f, 0.5f)
-                        else listener.onPoke(
-                            left,
-                            (event.x + companionBounds.left) / size.width,
-                            (event.y + companionBounds.top) / size.height,
-                        )
+                        if (taps.second(event.downTime, event.eventTime, event.rawX, event.rawY)) {
+                            cancelPendingPoke()
+                            listener.onTap(left)
+                        } else {
+                            val px = if (size == null) 0.5f else (event.x + companionBounds.left) / size.width
+                            val py = if (size == null) 0.5f else (event.y + companionBounds.top) / size.height
+                            schedulePoke(left, px, py)
+                        }
                     }
                 }
                 reset()
@@ -375,6 +396,7 @@ internal class PetView(context: Context, private val listener: Listener) : Frame
     fun cancelInteraction() = cancelGesture()
 
     private fun cancelGesture() {
+        cancelPendingPoke()
         taps.clear()
         val held = touching && longPressed
         val dragged = touching && dragging

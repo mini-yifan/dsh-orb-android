@@ -60,8 +60,11 @@ internal class OrbStrip(
                 return
             }
             placement = next
+            existing.animate().cancel()
+            existing.alpha = 1f
             existing.setSide(next.side, next.nearInset)
             existing.setLine(line)
+            p.x = next.strip.left
             p.y = next.strip.top
             update(existing, p)
             updateTongue(next)
@@ -96,7 +99,14 @@ internal class OrbStrip(
         if (animate && fullW > startW) {
             v.alpha = 0.55f
             animateWidth(next, startW, fullW) { v.alpha = 1f }
+        } else if (animate) {
+            wp.width = fullW
+            wp.x = next.strip.left
+            update(v, wp)
+            v.alpha = 0f
+            v.animate().alpha(1f).setDuration(FADE_MS).setInterpolator(EASE).start()
         } else {
+            v.alpha = 1f
             wp.width = fullW
             wp.x = next.strip.left
             update(v, wp)
@@ -237,6 +247,7 @@ internal class OrbStrip(
     private fun finishHide() {
         anim?.cancel()
         anim = null
+        view?.animate()?.cancel()
         view?.let(remove)
         view = null
         stripParams = null
@@ -248,6 +259,7 @@ internal class OrbStrip(
         const val TAG = "DshPet"
         const val EXPAND_MS = 260L
         const val COLLAPSE_MS = 200L
+        const val FADE_MS = 160L
         const val REBUILD_MS = 80L
         const val RETRY_MS = 120L
         const val MAX_ATTEMPTS = 4

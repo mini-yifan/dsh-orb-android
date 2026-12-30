@@ -24,11 +24,14 @@ import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.VelocityTracker
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.LinearLayout
 import android.widget.TextView
+import kotlin.math.abs
 
 /**
  * The app's 雾蓝 surfaces and ink (app/lib/ui/theme/palette.dart). Cards (the bubble, 问一句's
@@ -172,6 +175,15 @@ internal class BubbleBackground(
  */
 @SuppressLint("ViewConstructor")
 internal class BubbleView(context: Context, onTap: () -> Unit) : LinearLayout(context) {
+    interface SwipeListener {
+        fun onSwipeStart()
+        fun onSwipeMove(dx: Float, alpha: Float)
+        fun onSwipeDismiss(dx: Float)
+        fun onSwipeCancel()
+    }
+
+    var swipeListener: SwipeListener? = null
+
     private val palette = OverlayPalette.of(context)
     private val bg = BubbleBackground(
         palette,
@@ -183,6 +195,13 @@ internal class BubbleView(context: Context, onTap: () -> Unit) : LinearLayout(co
     )
     private val padH = context.dp(14f)
     private var padV = context.dp(8f)
+    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+    private val density = context.resources.displayMetrics.density
+    private var downX = 0f
+    private var downY = 0f
+    private var swiping = false
+    private var swipeLockedOut = false
+    private var velocityTracker: VelocityTracker? = null
     private val text = TextView(context).apply {
         textSize = 14f
         setTextColor(palette.ink)
@@ -201,6 +220,25 @@ internal class BubbleView(context: Context, onTap: () -> Unit) : LinearLayout(co
         visibility = GONE
     }
     private val actions = LinearLayout(context).apply { orientation = VERTICAL; visibility = GONE }
+    private val swipeHint = LinearLayout(context).apply {
+        orientation = HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        addView(SwipeChevronView(context, palette.muted, pointsLeft = true), LayoutParams(context.dp(10f), context.dp(10f)))
+        addView(TextView(context).apply {
+            text = AppStrings.get(context, R.string.pet_bubble_swipe_hint)
+            textSize = 10.5f
+            setTextColor(palette.muted)
+            alpha = 0.72f
+            letterSpacing = 0.02f
+            maxLines = 1
+            includeFontPadding = false
+        }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
+            marginStart = context.dp(3f)
+            marginEnd = context.dp(3f)
+        })
+        addView(SwipeChevronView(context, palette.muted, pointsLeft = false), LayoutParams(context.dp(10f), context.dp(10f)))
+    }
     private var wide = false
 
     init {
@@ -209,11 +247,162 @@ internal class BubbleView(context: Context, onTap: () -> Unit) : LinearLayout(co
         addView(text, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
         addView(detail, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = context.dp(2f) })
         addView(actions, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = context.dp(8f) })
+        addView(swipeHint, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
+            topMargin = context.dp(6f)
+            gravity = Gravity.CENTER_HORIZONTAL
+        })
         isClickable = true
         setOnClickListener { onTap() }
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
         accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
         setTail(0, Tail.DOWN)
+    }
+
+    private fun trackRaw(e: MotionEvent) {
+        val copy = MotionEvent.obtain(e)
+        copy.setLocation(e.rawX, e.rawY)
+        velocityTracker?.addMovement(copy)
+        copy.recycle()
+    }
+
+    private fun endSwipeTracking() {
+        swiping = false
+        swipeLockedOut = false
+        velocityTracker?.recycle()
+        velocityTracker = null
+    }
+
+    override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
+        val listener = swipeListener ?: return super.onInterceptTouchEvent(ev)
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                swiping = false
+                swipeLockedOut = false
+                downX = ev.rawX
+                downY = ev.rawY
+                velocityTracker?.recycle()
+                velocityTracker = VelocityTracker.obtain()
+                trackRaw(ev)
+                return false
+            }
+            MotionEvent.ACTION_MOVE -> {
+                trackRaw(ev)
+                if (swiping) return true
+                if (!swipeLockedOut) {
+                    val dx = ev.rawX - downX
+                    val dy = ev.rawY - downY
+                    if (abs(dx) > touchSlop && abs(dx) > abs(dy) * 1.15f) {
+                        swiping = true
+                        listener.onSwipeStart()
+                        return true
+                    } else if (abs(dy) > touchSlop && abs(dy) >= abs(dx)) {
+                        swipeLockedOut = true
+                    }
+                }
+                return false
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (!swiping) {
+                    velocityTracker?.recycle()
+                    velocityTracker = null
+                }
+                return false
+            }
+        }
+        return false
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        val listener = swipeListener ?: return super.onTouchEvent(event)
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                if (velocityTracker == null) {
+                    swiping = false
+                    swipeLockedOut = false
+                    downX = event.rawX
+                    downY = event.rawY
+                    velocityTracker = VelocityTracker.obtain()
+                    trackRaw(event)
+                }
+                return super.onTouchEvent(event)
+            }
+            MotionEvent.ACTION_MOVE -> {
+                trackRaw(event)
+                if (!swiping && !swipeLockedOut) {
+                    val dx = event.rawX - downX
+                    val dy = event.rawY - downY
+                    if (abs(dx) > touchSlop && abs(dx) > abs(dy) * 1.15f) {
+                        swiping = true
+                        val cancel = MotionEvent.obtain(event)
+                        cancel.action = MotionEvent.ACTION_CANCEL
+                        super.onTouchEvent(cancel)
+                        cancel.recycle()
+                        listener.onSwipeStart()
+                    } else if (abs(dy) > touchSlop && abs(dy) >= abs(dx)) {
+                        swipeLockedOut = true
+                    }
+                }
+                if (swiping) {
+                    val dx = event.rawX - downX
+                    val alpha = BubbleSwipe.dragAlpha(dx, width, density)
+                    listener.onSwipeMove(dx, alpha)
+                    return true
+                }
+                return super.onTouchEvent(event)
+            }
+            MotionEvent.ACTION_UP -> {
+                if (swiping) {
+                    trackRaw(event)
+                    val dx = event.rawX - downX
+                    val vx = velocityTracker?.let {
+                        it.computeCurrentVelocity(1000)
+                        it.xVelocity
+                    } ?: 0f
+                    endSwipeTracking()
+                    if (BubbleSwipe.shouldDismiss(dx, vx, width, density)) listener.onSwipeDismiss(dx)
+                    else listener.onSwipeCancel()
+                    return true
+                }
+                endSwipeTracking()
+                return super.onTouchEvent(event)
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                if (swiping) {
+                    endSwipeTracking()
+                    listener.onSwipeCancel()
+                    return true
+                }
+                endSwipeTracking()
+                return super.onTouchEvent(event)
+            }
+        }
+        return super.onTouchEvent(event)
+    }
+
+    override fun onDetachedFromWindow() {
+        endSwipeTracking()
+        super.onDetachedFromWindow()
+    }
+
+    override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+        super.onInitializeAccessibilityNodeInfo(info)
+        if (swipeListener != null) {
+            info.addAction(
+                AccessibilityNodeInfo.AccessibilityAction(
+                    AccessibilityNodeInfo.ACTION_DISMISS,
+                    AppStrings.get(context, R.string.pet_bubble_dismiss),
+                ),
+            )
+        }
+    }
+
+    override fun performAccessibilityAction(action: Int, arguments: Bundle?): Boolean {
+        if (action == AccessibilityNodeInfo.ACTION_DISMISS && swipeListener != null) {
+            swipeListener?.onSwipeDismiss(0f)
+            return true
+        }
+        return super.performAccessibilityAction(action, arguments)
     }
 
     /** One line fits in 240 dp; a request with its buttons, or her words, get a little more. */
@@ -337,9 +526,10 @@ internal class BubbleView(context: Context, onTap: () -> Unit) : LinearLayout(co
         bg.tail = tail
         val t = tailPx
         val s = shadePx
+        val padBottom = (padV - context.dp(2f)).coerceAtLeast(context.dp(5f))
         setPadding(
             s + padH + (if (tail == Tail.LEFT) t else 0), s + padV + (if (tail == Tail.UP) t else 0),
-            s + padH + (if (tail == Tail.RIGHT) t else 0), s + padV + (if (tail == Tail.DOWN) t else 0),
+            s + padH + (if (tail == Tail.RIGHT) t else 0), s + padBottom + (if (tail == Tail.DOWN) t else 0),
         )
         invalidate()
     }
@@ -444,5 +634,43 @@ internal class DismissTargetView(context: Context) : View(context) {
         val a = r * 0.36f
         canvas.drawLine(c - a, c - a, c + a, c + a, cross)
         canvas.drawLine(c - a, c + a, c + a, c - a, cross)
+    }
+}
+
+/** Tiny round-capped directional chevron flanking the bubble's swipe-to-dismiss hint. */
+@SuppressLint("ViewConstructor")
+private class SwipeChevronView(
+    context: Context,
+    color: Int,
+    private val pointsLeft: Boolean,
+) : View(context) {
+    private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        this.color = color
+        alpha = (255 * 0.55f).toInt()
+        style = Paint.Style.STROKE
+        strokeWidth = context.dp(1.2f).coerceAtLeast(1).toFloat()
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+    }
+    private val path = Path()
+
+    override fun onDraw(canvas: Canvas) {
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val cy = h / 2f
+        val dx = w * 0.22f
+        val dy = h * 0.26f
+        val cx = w / 2f
+        path.reset()
+        if (pointsLeft) {
+            path.moveTo(cx + dx, cy - dy)
+            path.lineTo(cx - dx, cy)
+            path.lineTo(cx + dx, cy + dy)
+        } else {
+            path.moveTo(cx - dx, cy - dy)
+            path.lineTo(cx + dx, cy)
+            path.lineTo(cx - dx, cy + dy)
+        }
+        canvas.drawPath(path, stroke)
     }
 }

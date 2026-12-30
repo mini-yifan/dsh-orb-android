@@ -316,6 +316,35 @@ class BubbleSlot {
     }
 }
 
+/** Pure horizontal swipe-to-dismiss rules for the floating pet's bubble. */
+internal object BubbleSwipe {
+    const val WIDTH_FRACTION = 0.35f
+    const val MIN_DISTANCE_DP = 56f
+    const val MAX_DISTANCE_DP = 96f
+    const val FLING_PX_PER_S = 900f
+    const val MIN_FLING_DP = 24f
+
+    fun thresholdPx(bubbleWidthPx: Int, density: Float): Float =
+        (bubbleWidthPx * WIDTH_FRACTION).coerceIn(MIN_DISTANCE_DP * density, MAX_DISTANCE_DP * density)
+
+    fun shouldDismiss(dxPx: Float, velocityXPxPerSec: Float, bubbleWidthPx: Int, density: Float): Boolean {
+        val dist = kotlin.math.abs(dxPx)
+        if (dist >= thresholdPx(bubbleWidthPx, density)) return true
+        val sameDirection = (dxPx > 0f && velocityXPxPerSec > 0f) || (dxPx < 0f && velocityXPxPerSec < 0f)
+        return sameDirection && dist >= MIN_FLING_DP * density && kotlin.math.abs(velocityXPxPerSec) >= FLING_PX_PER_S
+    }
+
+    fun dragAlpha(dxPx: Float, bubbleWidthPx: Int, density: Float): Float {
+        val span = maxOf(bubbleWidthPx.toFloat(), MAX_DISTANCE_DP * density * 2f)
+        return (1f - kotlin.math.abs(dxPx) / span * 0.85f).coerceIn(0.2f, 1f)
+    }
+
+    fun dismissTravelPx(dxPx: Float, bubbleWidthPx: Int, density: Float): Float {
+        val dir = if (dxPx < 0f) -1f else 1f
+        return dir * maxOf(bubbleWidthPx.toFloat() + 32f * density, 160f * density)
+    }
+}
+
 enum class Visibility { HIDDEN, SHOWN, PAUSED }
 
 /**

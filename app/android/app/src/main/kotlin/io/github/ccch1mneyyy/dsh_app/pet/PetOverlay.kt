@@ -325,6 +325,7 @@ internal object PetOverlay {
         companionRecovery.select(null)
         companionProblem = null
         companionNotice = null
+        dismissedCompanionBubbleId = null
         removeWindows()
         evaluate()
     }
@@ -387,6 +388,7 @@ internal object PetOverlay {
         companionResident = enabled
         companionBubble = null
         companionDisplayedId = null
+        dismissedCompanionBubbleId = null
         removeAsk()
         removeBubble()
         machine.enabled = enabled || prefs.getBoolean(K_ENABLED, false)
@@ -413,6 +415,8 @@ internal object PetOverlay {
         val words = PetPush.clean(text, 600) ?: return false
         // Put away during this reply: its later words stay tucked with her; a new reply brings her out.
         if (tucking.keeps(key)) return false
+        if (dismissedCompanionBubbleId == key) return false
+        if (dismissedCompanionBubbleId != null) dismissedCompanionBubbleId = null
         val readMs = companionReadMs(words)
         companionBubble = PetBubble(key, "companion", words, companionName, null, null, now() + readMs)
         evaluate()
@@ -451,6 +455,7 @@ internal object PetOverlay {
     fun clearCompanion() {
         companionBubble = null
         companionDisplayedId = null
+        dismissedCompanionBubbleId = null
         companionView?.speech(0, false)
         evaluate()
     }
@@ -1531,31 +1536,25 @@ internal object PetOverlay {
             dismissMenu()
             if (companionResident) { showAsk(false); return }
             companionView?.tap(x, y) ?: react(if (leftHalf) "tapLeft" else "tapRight", loop = false)
-            // One tap used to open the conversation: say where that went, a few times.
-            val told = prefs.getInt(K_TAP_HINTS, 0)
-            if (told < TAP_HINTS) {
-                prefs.edit().putInt(K_TAP_HINTS, told + 1).apply()
-                Toast.makeText(app, AppStrings.get(app, R.string.pet_tap_hint), Toast.LENGTH_SHORT).show()
-            }
+            if (isOrbBusy()) return
+            if (askView != null && askOrb) removeAsk()
+            else showAsk(fresh = false, companion = false, orb = true)
         }
 
         override fun onTap(leftHalf: Boolean) {
             if (!alive(ticket)) return
             machine.onTouch(now())
+            if (tucking.tucked) {
+                tucking.letGo()
+                evaluate()
+            }
             if (dimmed) evaluate()
             dismissMenu()
+            removeAsk()
             prefs.edit().putInt(K_TAP_HINTS, TAP_HINTS).apply()
             react(if (leftHalf) "tapLeft" else "tapRight", loop = false)
             val run = orbRun
-            val busy = run?.running == true || run?.state == "waiting-approval" || run?.state == "waiting-question"
-            if (busy) {
-                // A run owns the strip; typing into it is the app's composer. The strip's ■
-                // stays one tap away outside.
-                open(run?.sessionId, run?.host, null)
-            } else {
-                // The ball's primary gesture: type into the local Orb conversation.
-                showAsk(fresh = false, companion = false, orb = true)
-            }
+            open(run?.sessionId ?: voiceSession, run?.host ?: voiceHost, null)
         }
 
         override fun onLongPress(rawX: Float?, rawY: Float?) {
@@ -1705,8 +1704,99 @@ internal object PetOverlay {
         removeBubble()
         val ticket = windows.claim(OverlayWindowOwner.Role.BUBBLE) ?: return
         val view = BubbleView(ctx) {
-            if (alive(ticket)) {
+            if (alive(ticket) && !bubbleDismissing) {
                 if (b.kind == "companion") showAsk(false) else onBubbleTap(b)
+            }
+        }
+        view.swipeListener = object : BubbleView.SwipeListener {
+            override fun onSwipeStart() {
+                if (!alive(ticket) || bubbleView !== view || bubbleDismissing) return
+                val p = bubbleParams ?: return
+                bubbleMove?.cancel()
+                bubbleMove = null
+                view.animate().cancel()
+                bubbleSwiping = true
+                bubbleRestX = p.x
+                machine.onTouch(now())
+            }
+
+            override fun onSwipeMove(dx: Float, alpha: Float) {
+                if (!alive(ticket) || bubbleView !== view || !bubbleSwiping || bubbleDismissing) return
+                val p = bubbleParams ?: return
+                p.x = bubbleRestX + dx.roundToInt()
+                view.alpha = alpha
+                update(view, p)
+            }
+
+            override fun onSwipeDismiss(dx: Float) {
+                if (!alive(ticket) || bubbleView !== view || bubbleDismissing) return
+                bubbleSwiping = false
+                bubbleDismissing = true
+                val p = bubbleParams
+                if (p == null || !animationsOn()) {
+                    onBubbleDismiss(b)
+                    return
+                }
+                val fromX = p.x
+                val toX = bubbleRestX + BubbleSwipe.dismissTravelPx(dx, view.width, ctx.resources.displayMetrics.density).roundToInt()
+                val fromAlpha = view.alpha
+                bubbleMove?.cancel()
+                bubbleMove = ValueAnimator.ofFloat(0f, 1f).apply {
+                    duration = 180
+                    interpolator = easing
+                    addUpdateListener { a ->
+                        if (!alive(ticket) || bubbleParams !== p || bubbleView !== view) return@addUpdateListener
+                        val t = a.animatedValue as Float
+                        p.x = (fromX + (toX - fromX) * t).roundToInt()
+                        view.alpha = fromAlpha * (1f - t)
+                        update(view, p)
+                    }
+                    addListener(object : AnimatorListenerAdapter() {
+                        private var cancelled = false
+
+                        override fun onAnimationCancel(animation: Animator) {
+                            cancelled = true
+                        }
+
+                        override fun onAnimationEnd(animation: Animator) {
+                            if (bubbleMove === animation) bubbleMove = null
+                            if (!cancelled && bubbleView === view) onBubbleDismiss(b)
+                        }
+                    })
+                    start()
+                }
+            }
+
+            override fun onSwipeCancel() {
+                if (!alive(ticket) || bubbleView !== view || bubbleDismissing) return
+                bubbleSwiping = false
+                val p = bubbleParams ?: return
+                if (!animationsOn()) {
+                    p.x = bubbleRestX
+                    view.alpha = 1f
+                    update(view, p)
+                    return
+                }
+                val fromX = p.x
+                val fromAlpha = view.alpha
+                bubbleMove?.cancel()
+                bubbleMove = ValueAnimator.ofFloat(0f, 1f).apply {
+                    duration = 200
+                    interpolator = easing
+                    addUpdateListener { a ->
+                        if (!alive(ticket) || bubbleParams !== p || bubbleView !== view) return@addUpdateListener
+                        val t = a.animatedValue as Float
+                        p.x = (fromX + (bubbleRestX - fromX) * t).roundToInt()
+                        view.alpha = fromAlpha + (1f - fromAlpha) * t
+                        update(view, p)
+                    }
+                    addListener(object : AnimatorListenerAdapter() {
+                        override fun onAnimationEnd(animation: Animator) {
+                            if (bubbleMove === animation) bubbleMove = null
+                        }
+                    })
+                    start()
+                }
             }
         }
         view.bind(b)
@@ -1722,7 +1812,7 @@ internal object PetOverlay {
         val place = bubblePlace(card, view.tailPx) ?: return
         view.setTail(place.tailAt, place.tail)
         val s = view.shadePx
-        val params = baseParams(place.w + 2 * s, place.h + 2 * s, 0).apply { x = place.pos.x - s; y = place.pos.y - s }
+        val params = baseParams(place.w + 2 * s, place.h + 2 * s, WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS).apply { x = place.pos.x - s; y = place.pos.y - s }
         try {
             val manager = wm ?: return
             if (!installWindow(ticket, view, manager, params)) return
@@ -1789,12 +1879,17 @@ internal object PetOverlay {
     /** The animation the bubble was placed over. */
     private var bubbleFor: String? = null
     private var bubbleMove: ValueAnimator? = null
+    private var bubbleSwiping = false
+    private var bubbleDismissing = false
+    private var bubbleRestX = 0
+    private var dismissedCompanionBubbleId: String? = null
 
     /**
      * The picture under a bubble changed (idle to a jump, say): the bubble glides to its place over
      * the new one, the way the chat page's bubble follows the head. Nothing to do while it stays.
      */
     private fun followBubble(force: Boolean = false) {
+        if (bubbleSwiping || bubbleDismissing) return
         val view = bubbleView ?: return
         val p = bubbleParams ?: return
         val card = bubbleCard ?: return
@@ -1834,6 +1929,9 @@ internal object PetOverlay {
     private fun removeBubble() {
         bubbleMove?.cancel()
         bubbleMove = null
+        bubbleSwiping = false
+        bubbleDismissing = false
+        bubbleView?.animate()?.cancel()
         bubbleView?.let { remove(it) }
         bubbleView = null
         bubbleId = null
@@ -1841,6 +1939,21 @@ internal object PetOverlay {
         bubbleParams = null
         bubbleCard = null
         bubbleFor = null
+    }
+
+    private fun onBubbleDismiss(b: PetBubble) {
+        machine.onTouch(now())
+        if (b.kind == "companion") {
+            dismissedCompanionBubbleId = b.id
+            if (companionBubble?.id == b.id) {
+                companionBubble = null
+                main.removeCallbacks(companionExpiry)
+            }
+        } else {
+            machine.bubbles.dismiss()
+        }
+        removeBubble()
+        evaluate()
     }
 
     private fun onBubbleTap(b: PetBubble) {
@@ -2976,6 +3089,26 @@ internal object PetOverlay {
         return p
     }
 
+    private fun isOrbBusy(): Boolean {
+        val run = orbRun
+        return run?.running == true || run?.state == "waiting-approval" || run?.state == "waiting-question"
+    }
+
+    private fun orbStopButtonPlacement(): StripPlacement? {
+        val ctx = hostContext ?: return null
+        val pv = petView ?: return null
+        val pp = petParams ?: return null
+        val frames = loaded?.frames ?: return null
+        val rest = restPos(pv, pp)
+        return OrbStripGeometry.placeStopButton(
+            safeArea(),
+            frames.body.at(rest),
+            pv.reach.at(rest),
+            dock.side,
+            ctx.resources.displayMetrics.density,
+        )
+    }
+
     private fun orbStripPlacement(variant: SeamVariant = SeamVariant.TONGUE): StripPlacement? {
         val ctx = hostContext ?: return null
         val pv = petView ?: return null
@@ -2994,26 +3127,21 @@ internal object PetOverlay {
 
     private fun showSentStrip(withShot: Boolean) {
         if (machine.appForeground) return
-        // The bridge usually beats this placeholder: if the run is already known,
-        // show its live line/stop instead of overwriting it with 「已发送」.
-        if (orbRun?.running == true || orbRun?.state == "waiting-approval" || orbRun?.state == "waiting-question") {
+        if (orbRun?.canStop == true) {
             syncOrbStrip()
             return
         }
         val strip = ensureOrbStrip() ?: return
-        val place = orbStripPlacement() ?: return
+        val place = orbStopButtonPlacement() ?: return
         orbStoppedAt = 0
         orbStoppedSession = null
-        val line = AppStrings.get(app, R.string.pet_voice_sent) +
-            if (withShot) " · " + AppStrings.get(app, R.string.pet_voice_shot) else ""
         strip.setStopVisible(true)
-        strip.setDot(OverlayPalette.of(hostContext ?: app).accent)
-        strip.show(place, line, animationsOn())
+        strip.show(place, "", animationsOn())
         stripHide?.let(main::removeCallbacks)
         val hide = Runnable { if (orbStrip === strip) strip.hide(animate = true) }
         stripHide = hide
         main.postDelayed(hide, SENT_STRIP_MS)
-        Log.i(TAG, "orb voice: sent strip ${strip.describe()}")
+        Log.i(TAG, "orb voice: sent stop button ${strip.describe()}")
     }
 
     private fun onOrbStop() {
@@ -3030,15 +3158,7 @@ internal object PetOverlay {
         orbStoppedSession = sid
         orbRun = run?.copy(running = false, canStop = false, state = "done")
         orbWasRunning = false
-        val strip = orbStrip ?: return
-        strip.setStopVisible(false)
-        strip.setDot(OverlayPalette.of(hostContext ?: app).muted)
-        strip.setLine(AppStrings.get(app, R.string.pet_orb_stopped))
-        stripHide?.let(main::removeCallbacks)
-        stripHide = null
-        orbDoneTimer?.let(main::removeCallbacks)
-        orbDoneTimer = null
-        main.postDelayed({ if (orbStrip === strip) strip.hide(animate = true) }, 1_200)
+        hideOrbStrip(animate = true)
     }
 
     private fun hideOrbStrip(animate: Boolean = true) {
@@ -3104,60 +3224,26 @@ internal object PetOverlay {
             orbWasRunning = false
             return
         }
-        val waiting = run.state == "waiting-approval" || run.state == "waiting-question"
-        if (run.running || waiting) {
+        if (run.canStop) {
             orbDoneTimer?.let(main::removeCallbacks)
             orbDoneTimer = null
             stripHide?.let(main::removeCallbacks)
             stripHide = null
-            showOrbStatus(run, done = false, error = false)
+            showOrbStopButton(run)
             orbWasRunning = true
             return
         }
-        if (run.state == "error") {
-            showOrbStatus(run, done = false, error = true)
-            orbWasRunning = false
-            scheduleOrbHide(4_000)
-            return
-        }
-        // A stop key just acted: keep 「已停止」 rather than flipping to 「完成」.
-        if (now() - orbStoppedAt < 3_000) {
-            orbWasRunning = false
-            return
-        }
-        if (orbWasRunning) {
-            showOrbStatus(run, done = true, error = false)
-            orbWasRunning = false
-            scheduleOrbHide(3_000)
-        } else {
-            hideOrbStrip(animate = true)
-        }
+        orbWasRunning = false
+        hideOrbStrip(animate = true)
     }
 
-    private fun showOrbStatus(run: OrbRun, done: Boolean, error: Boolean) {
+    private fun showOrbStopButton(run: OrbRun) {
         val strip = ensureOrbStrip() ?: return
-        val place = orbStripPlacement() ?: return
-        val palette = OverlayPalette.of(hostContext ?: app)
-        strip.setStopVisible(run.canStop && !done && !error)
-        strip.setDot(
-            when {
-                error -> palette.danger
-                done -> 0xFF2E7D32.toInt()
-                run.state == "waiting-approval" || run.state == "waiting-question" -> 0xFFE0A400.toInt()
-                else -> palette.accent
-            },
-        )
-        val line = orbLine(run, done, error)
-        strip.show(place, line, animate = !strip.visible)
-        Log.i(TAG, "orb strip: ${run.state} line=$line stop=${run.canStop} ${strip.describe()}")
+        val place = orbStopButtonPlacement() ?: return
+        strip.setStopVisible(true)
+        strip.show(place, "", animate = !strip.visible)
+        Log.i(TAG, "orb stop button: ${run.state} stop=${run.canStop} ${strip.describe()}")
         syncBookmarks()
-    }
-
-    private fun scheduleOrbHide(ms: Long) {
-        orbDoneTimer?.let(main::removeCallbacks)
-        val r = Runnable { hideOrbStrip(animate = true) }
-        orbDoneTimer = r
-        main.postDelayed(r, ms)
     }
 
     private fun orbLine(run: OrbRun?, done: Boolean = false, error: Boolean = false): String {
@@ -3360,7 +3446,7 @@ internal object PetOverlay {
                     return
                 }
                 orbRun = run
-                showOrbStatus(run, done = false, error = false)
+                showOrbStopButton(run)
                 pushBookmarks(fake)
                 main.postDelayed(this, 500)
             }
@@ -3422,14 +3508,13 @@ internal object PetOverlay {
             Log.i(TAG, "strip probe: no host")
             return
         }
-        val place = orbStripPlacement(variant) ?: run {
+        val place = orbStopButtonPlacement() ?: run {
             Log.i(TAG, "strip probe: no placement")
             return
         }
         probeVariant = variant
         strip.setStopVisible(true)
-        strip.setDot(OverlayPalette.of(hostContext ?: app).accent)
-        strip.show(place, line ?: AppStrings.get(app, R.string.pet_orb_probe_line), animate && animationsOn())
+        strip.show(place, "", animate && animationsOn())
         Log.i(TAG, "strip probe: variant=$variant dock=${dock.side} ${strip.describe()}")
     }
 
