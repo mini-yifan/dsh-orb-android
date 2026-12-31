@@ -11,6 +11,7 @@ import 'package:dsh_app/ui/chat/chat_screen.dart';
 import 'package:dsh_app/ui/chat/empty_actions.dart';
 import 'package:dsh_app/ui/chat/model_sheet.dart' show ModelChip;
 import 'package:dsh_app/ui/chat/new_chat_options.dart';
+import 'package:dsh_app/ui/features/agent_presets_page.dart' show visibleAgentPresets;
 import 'package:dsh_app/ui/theme/app_icons.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
@@ -307,10 +308,20 @@ void main() {
     expect(
       newChatPresets([
         a,
+        const AgentPresetInfo(id: 'dsh-go-companion'),
         const AgentPresetInfo(id: 'dsh-go-companion-full'),
         const AgentPresetInfo(id: 'dsh-go-diagnostics'),
       ]).map((p) => p.id),
       ['a'],
+    );
+    expect(
+      visibleAgentPresets([
+        a,
+        const AgentPresetInfo(id: 'dsh-go-companion'),
+        const AgentPresetInfo(id: 'dsh-go-companion-full'),
+        const AgentPresetInfo(id: 'dsh-go-diagnostics'),
+      ]).map((p) => p.id),
+      ['a', 'dsh-go-diagnostics'],
     );
 
     const state = PermissionState(options: [], hostDefault: 'workspace-write');

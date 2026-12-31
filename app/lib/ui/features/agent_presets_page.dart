@@ -16,6 +16,7 @@ import '../../pets/default_orb_preset.dart';
 import '../../state/connection_state.dart';
 import '../../state/features_state.dart';
 import '../../state/hosts_state.dart';
+import '../../state/new_chat_modes.dart' show hiddenCompanionPresets;
 import '../../state/preset_editor_state.dart';
 import '../common/app_dialog.dart';
 import '../common/app_sheet.dart';
@@ -30,6 +31,12 @@ import 'feature_kit.dart';
 import 'feature_widgets.dart';
 import 'preset_editor/preset_editor_page.dart';
 import '../common/brief_notice.dart';
+
+/// Presets shown in Settings → Agent Presets (excludes removed companion presets).
+List<AgentPresetInfo> visibleAgentPresets(List<AgentPresetInfo> all) => [
+  for (final preset in all)
+    if (!hiddenCompanionPresets.contains(preset.id)) preset,
+];
 
 class AgentPresetsPage extends ConsumerWidget {
   const AgentPresetsPage({super.key});
@@ -242,7 +249,7 @@ class AgentPresetsPage extends ConsumerWidget {
         else ...[
           ListPageCard(
             children: [
-              for (final (i, preset) in list.indexed)
+              for (final (i, preset) in visibleAgentPresets(list).indexed)
                 FadeSlideIn(
                   index: i,
                   child: ListPageRow(
