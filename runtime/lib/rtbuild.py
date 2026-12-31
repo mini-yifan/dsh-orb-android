@@ -1594,7 +1594,7 @@ def entry_statistics(entries):
                    for kind in ("dir", "file", "symlink")},
         "uncompressedBytes": sum(e.size() for e in entries.values() if e.kind == "file"),
         "origins": {origin: sum(e.origin == origin for e in entries.values())
-                    for origin in ("ubuntu", "deb", "python", "node", "dsh", "pnpm", "bridge", "overlay", "implicit")},
+                    for origin in ("ubuntu", "deb", "python", "node", "dsh", "pnpm", "bridge", "plugin", "overlay", "implicit")},
     }
 
 
