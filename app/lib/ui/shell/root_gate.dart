@@ -6,7 +6,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
-import '../../orb_features.dart';
 import '../../state/startup_trace.dart';
 import '../../runtime/local_footprint.dart';
 import '../../diagnostics/diagnostics_publish.dart';
@@ -120,9 +119,6 @@ class _RootGateState extends ConsumerState<RootGate> {
 
   /// The setup step asks 本机 or 远程主机 first ([runtimeStepAsks]).
   bool _chooseRuntime = false;
-
-  /// The host list is open over the setup step.
-  bool _pickingRemote = false;
 
   /// First run on this phone, setting up while the runtime unpacks
   /// (docs/design/onboarding-parallel-setup.md).

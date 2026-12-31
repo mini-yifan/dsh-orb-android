@@ -679,7 +679,7 @@ class _ReportDetail extends ConsumerWidget {
     final period = report.periodMs;
     final tasks = tasksInReport(view.trees, report);
     final children = [for (final id in report.children) ?view.report(id)]
-      ..sort((a, b) => (b.end ?? 0).compareTo(a.end ?? 0));
+      ..sort((a, b) => b.end.compareTo(a.end));
     final notes = view.notesOnReport(report.id);
     return _DetailPage(
       page: 'report-${report.id}',

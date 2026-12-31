@@ -340,10 +340,6 @@ class PullRequestSheet extends ConsumerWidget {
       ),
     ];
   }
-
-  /// Who asks GitHub (forum sign-in removed in this build).
-  Widget _account(BuildContext context, WidgetRef ref, String? login, {required bool wantsSignIn}) =>
-      const SizedBox.shrink();
 }
 
 /// The checks: the failed ones, the rest folded behind one row.

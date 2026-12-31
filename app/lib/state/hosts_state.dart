@@ -15,7 +15,7 @@ enum HostKind { local }
 
 /// Identifies the host. Always resolves to [HostRef.local] in this build.
 class HostRef {
-  const HostRef._(this.kind, this.id, [this.name]);
+  const HostRef._(this.kind, this.id) : name = null;
 
   static const local = HostRef._(HostKind.local, 'local');
 

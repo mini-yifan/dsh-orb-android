@@ -10,7 +10,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../runtime/runtime_bridge.dart';
 import '../runtime/runtime_state.dart';
-import '../state/connection_state.dart';
 import 'diagnostics_bundle.dart';
 import 'diagnostics_markdown.dart';
 import 'diagnostics_sections.dart';
@@ -111,23 +110,9 @@ class DiagnosticsPublisher {
 }
 
 final diagnosticsPublisherProvider = Provider<DiagnosticsPublisher>((ref) {
-  (Object?, Object?) key() => ('local', 'managed');
-
-  (Object?, Object?)? requested;
-  var engineRun = Object();
-  ref.listen(localRuntimeProvider.select((runtime) => runtime.status.phase), (previous, next) {
-    if (previous != next) engineRun = Object();
-  });
-  Future<DiagnosticsSnapshot> collect(DateTime at, {bool includeSystemIme = false}) {
-    // Both collection paths advance the observed key at collection start, never
-    // after an await: connection changes during either path still queue a refresh.
-    requested = key();
-    return collectDiagnostics(ref, at, includeSystemIme: includeSystemIme);
-  }
-
   final publisher = DiagnosticsPublisher(
-    collect: (at) => collect(at),
-    collectManual: (at) => collect(at, includeSystemIme: true),
+    collect: (at) => collectDiagnostics(ref, at),
+    collectManual: (at) => collectDiagnostics(ref, at, includeSystemIme: true),
   );
   DiagnosticsPublisher.channel.setMethodCallHandler((call) async {
     if (call.method != 'refreshDiagnostics') throw MissingPluginException();
@@ -138,28 +123,7 @@ final diagnosticsPublisherProvider = Provider<DiagnosticsPublisher>((ref) {
     if (result?.manual == true && ref.mounted) result = await publisher.publish();
     return result != null && !result.manual;
   });
-  Timer? refresh;
-  void refreshObserved() {
-    refresh = null;
-    if (!ref.mounted || requested == null || ref.read(localRuntimeProvider).status.phase != RuntimePhase.running) {
-      return;
-    }
-    final next = key();
-    if (next == requested) return;
-    requested = next;
-    final owner = engineRun;
-    publisher
-        .publish(
-          isCurrent: () =>
-              ref.mounted &&
-              identical(owner, engineRun) &&
-              ref.read(localRuntimeProvider).status.phase == RuntimePhase.running,
-        )
-        .ignore();
-  }
-
   ref.onDispose(() {
-    refresh?.cancel();
     DiagnosticsPublisher.channel.setMethodCallHandler(null);
     publisher.dispose();
   });

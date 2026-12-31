@@ -11,7 +11,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/l10n.dart';
 import '../../state/artifact_files.dart';
 import '../../state/artifacts.dart';
-import '../../state/chat_state.dart';
 import '../../state/plugins_state.dart' show MarketEntry;
 import '../../state/sessions_state.dart';
 import '../chat/render/code_block.dart' show languageForPath;

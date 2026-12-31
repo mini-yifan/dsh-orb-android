@@ -18,7 +18,6 @@ import 'package:path_provider/path_provider.dart';
 
 import '../phone/phone_channel.dart';
 import 'deepseek_speech.dart';
-import 'speech_audio.dart';
 import 'speech_out.dart';
 import '../state/android_features.dart';
 import 'voice_source.dart';

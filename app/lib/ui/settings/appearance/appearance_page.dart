@@ -11,8 +11,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../feel/feel.dart';
-import '../../../orb_features.dart';
 import '../../../l10n/l10n.dart';
 import '../../../state/android_features.dart';
 import '../../../state/appearance_state.dart';
@@ -765,33 +763,4 @@ class _ChipPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_ChipPainter old) => old.color != color || old.ring != ring || old.edge != edge;
-}
-
-// ── 跟随壁纸 ─────────────────────────────────────────────────────────────
-
-class _WallpaperRow extends ConsumerWidget {
-  const _WallpaperRow({required this.wallpaper, required this.on});
-
-  final Color wallpaper;
-  final bool on;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = context.l10n;
-    final notifier = ref.read(appearanceProvider.notifier);
-    final seed = AppAccent.derive(
-      wallpaper,
-      id: AppAccent.wallpaperId,
-      label: l10n.pluginsWallpaper,
-    ).seedFor(Theme.of(context).brightness);
-    void set(bool v) => unawaited(v ? notifier.selectWallpaper() : notifier.leaveWallpaper());
-    return MergeSemantics(
-      child: SettingsTile(
-        title: l10n.pluginsFollowWallpaper,
-        value: AccentDot(color: seed),
-        onTap: () => set(!on),
-        trailing: Switch.adaptive(value: on, onChanged: feelToggle(set)),
-      ),
-    );
-  }
 }

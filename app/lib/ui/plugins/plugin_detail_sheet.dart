@@ -10,7 +10,6 @@ import '../../l10n/l10n.dart';
 import '../../plugins/native/native_state.dart';
 import '../../plugins/seams/seams.dart' show PluginSeat, SeatPlacement, Slots, seatPlanProvider;
 import '../../state/plugin_config/plugin_config_state.dart';
-import '../../links/plugin_links.dart' show marketPluginLink;
 import '../../state/plugins_state.dart';
 import '../../state/runtime_capabilities_state.dart';
 import '../../update/version.dart';
@@ -81,17 +80,6 @@ String _sourceText(MarketVersion version) => switch (version.source) {
   MarketNpmSource(:final registry) => registry == null ? 'npm' : 'npm · ${Uri.tryParse(registry)?.host ?? registry}',
   MarketGitSource(:final url) => 'Git · ${Uri.tryParse(url)?.path.replaceFirst('/', '') ?? url}',
 };
-
-/// The share key in a plugin sheet's header.
-class _ShareKey extends StatelessWidget {
-  const _ShareKey({required this.onPressed});
-
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) =>
-      SheetIconButton(icon: AppIcons.share, tooltip: context.l10n.hubPluginShare, onPressed: onPressed);
-}
 
 class MarketPluginSheet extends ConsumerWidget {
   const MarketPluginSheet({super.key, required this.entry, this.ownerRoute});

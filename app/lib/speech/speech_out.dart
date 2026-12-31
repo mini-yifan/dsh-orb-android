@@ -9,7 +9,6 @@
 
 import 'dart:async';
 import 'dart:collection';
-import 'dart:io' show Platform;
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -18,7 +17,6 @@ import 'voice_speaker.dart';
 import 'voice_source.dart';
 import 'deepseek_speech.dart';
 import 'speech_audio.dart';
-import 'speech_compat.dart';
 
 part 'ohos_speech_out.dart';
 

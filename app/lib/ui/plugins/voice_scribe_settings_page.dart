@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
 import '../../state/connection_state.dart';
-import '../../state/hosts_state.dart';
 import '../../state/voice_scribe_settings.dart';
 import '../engine_settings/field_row.dart';
 import '../engine_settings/field_sheets.dart';

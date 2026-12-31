@@ -9,7 +9,6 @@
 // conversation link to its replay, everything else into a new conversation's
 // composer (lib/state/compose_inbox.dart).
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 

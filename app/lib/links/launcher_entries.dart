@@ -28,8 +28,6 @@ sealed class LauncherEntry {
     final host = raw['host'];
     final text = raw['text'] is String ? raw['text'] as String : '';
     final path = raw['path'];
-    final taskId = raw['taskId'];
-    final taskRev = raw['taskRev'];
     final nodeId = raw['nodeId'];
     final title = raw['title'] is String ? raw['title'] as String : '';
     final nodeName = raw['nodeName'] is String ? raw['nodeName'] as String : '';

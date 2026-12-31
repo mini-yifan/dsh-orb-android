@@ -63,23 +63,6 @@ class _RootEpoch {
 
 final _rootEpochProvider = Provider((ref) => _RootEpoch());
 
-class _ResolvedDirectories {
-  final _digests = <String, String>{};
-  String? observe(String config, HostConnection? connection) {
-    if (connection != null) {
-      final value = ReadListIdentity.of(['resolved-cwd', connection.workingDirectory]).digest;
-      _digests.remove(config);
-      _digests[config] = value;
-      while (_digests.length > 32) {
-        _digests.remove(_digests.keys.first);
-      }
-    }
-    return _digests[config];
-  }
-}
-
-final _resolvedDirectoriesProvider = Provider((ref) => _ResolvedDirectories());
-
 typedef _ReadListMux = ({DshConnectionState state, MuxGeneration? generation});
 
 final _readListMuxProvider = StreamProvider.autoDispose.family<_ReadListMux, DshClient>(

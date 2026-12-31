@@ -36,8 +36,6 @@ import '../pets/overlay/fake_overlay_native.dart';
 import '../support/english_preview.dart';
 import 'support/fake_webview.dart';
 
-final _url = Uri.parse('http://127.0.0.1:41234/?token=t');
-
 typedef _Window = ({String name, Size size, EdgeInsets padding});
 
 /// The four widths and a phone on its side (emulator punch-hole on the left).

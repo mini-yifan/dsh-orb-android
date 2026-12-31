@@ -325,7 +325,6 @@ class SessionsController extends AsyncNotifier<List<SessionSummary>> {
 
   List<SessionSummary> _visible() {
     final pendingIds = {for (final pending in _archives) ...pending.ids};
-    final host = ref.read(activeHostProvider);
     return ref
         .read(readListCacheProvider)
         .derive(

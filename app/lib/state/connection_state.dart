@@ -8,7 +8,6 @@ import '../runtime/container_paths.dart';
 import '../runtime/runtime_bridge.dart' show RuntimePhase;
 import '../runtime/runtime_state.dart';
 import 'hosts_state.dart';
-import 'link_status.dart';
 import 'network_watch.dart';
 import 'permission_default_repair.dart';
 import 'provider_backend.dart';

@@ -1110,7 +1110,7 @@ class HostAlertTracker {
       if (_disposed || !identical(companionConnection, connection)) return false;
       final current = attached();
       return current && !_disposed && identical(companionConnection, connection);
-    }, stillPending);
+    });
     if (delivery.current) onCompanionSignal?.call(delivery);
   }
 
@@ -1133,13 +1133,12 @@ String companionHostKey(HostRef host) => '${host.kind.name}:${host.id}';
 /// A metadata-only projection sealed by the actual tracker. Capture the gate
 /// ingress when installing a listener; do not mint an ingress in an old callback.
 final class CompanionAlertDelivery {
-  CompanionAlertDelivery._(this.signal, this.provenance, this.client, this.connection, this._attached, this._pending);
+  CompanionAlertDelivery._(this.signal, this.provenance, this.client, this.connection, this._attached);
   final CompanionSignalV1 signal;
   final MuxEventProvenance provenance;
   final DshClient client;
   final Object connection;
   final bool Function() _attached;
-  final bool Function()? _pending;
   bool get current {
     if (!provenance.current || !identical(client.mux, provenance.mux)) return false;
     bool attached;

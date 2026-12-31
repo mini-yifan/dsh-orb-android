@@ -6,14 +6,13 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:archive/archive.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart' show FileImage, PaintingBinding, ResizeImage;
 import 'package:flutter/services.dart' show FontLoader;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
-import '../pets/pet_pack_validator.dart' show PetArchive, PetValidationException, decodePetJson, petArchiveByteCap;
+import '../pets/pet_pack_validator.dart' show PetArchive, PetValidationException, petArchiveByteCap;
 import 'theme_pack.dart';
 import 'theme_pack_validator.dart';
 
@@ -466,92 +465,5 @@ Future<({String id, String? backup})> _installThemeArchive(
     );
   } finally {
     if (await staging.exists()) await _discard(staging);
-  }
-}
-
-Future<Uint8List> _themeExportRead(File file, int cap) async {
-  if (await FileSystemEntity.type(file.path, followLinks: false) != FileSystemEntityType.file) {
-    throw const ThemeImportException(ThemeImportProblem.missingAsset);
-  }
-  final input = await file.open();
-  try {
-    if (await input.length() > cap) {
-      throw const ThemeImportException(ThemeImportProblem.tooLarge);
-    }
-    final bytes = BytesBuilder(copy: false);
-    while (bytes.length <= cap) {
-      final remaining = cap + 1 - bytes.length;
-      final chunk = await input.read(remaining < 65536 ? remaining : 65536);
-      if (chunk.isEmpty) break;
-      bytes.add(chunk);
-    }
-    if (bytes.length > cap) {
-      throw const ThemeImportException(ThemeImportProblem.tooLarge);
-    }
-    return bytes.takeBytes();
-  } finally {
-    await input.close();
-  }
-}
-
-Future<void> _exportThemePack((String, String, Map<String, String>) args) async {
-  final (folder, destination, attribution) = args;
-  final temporary = File('$destination.part-${DateTime.now().microsecondsSinceEpoch}');
-  try {
-    if (await FileSystemEntity.type(folder, followLinks: false) != FileSystemEntityType.directory) {
-      throw const ThemeImportException(ThemeImportProblem.noPack);
-    }
-    final decoded = decodePetJson(await _themeExportRead(File('$folder/theme.json'), themeJsonCap));
-    if (decoded is! Map<String, Object?>) {
-      throw const ThemeImportException(ThemeImportProblem.badPack);
-    }
-    final mergedJson = <String, Object?>{
-      ...decoded,
-      'id': attribution['id'] ?? decoded['id'],
-      if (attribution['author'] != null) 'author': attribution['author'],
-      if (attribution['license'] != null) 'license': attribution['license'],
-      if (attribution['source'] != null) 'source': attribution['source'],
-    };
-    final pack = ThemePack.parse(mergedJson);
-    final assets = <String, Uint8List>{};
-    var total = 0;
-    for (final name in <String>{...pack.referencedImages, ...pack.referencedFonts}) {
-      final isImage = pack.referencedImages.contains(name);
-      final singleCap = isImage ? themeImageByteCap : themeFontByteCap;
-      final remaining = themeTotalAssetByteCap - total;
-      final bytes = await _themeExportRead(
-        File('$folder/$name'),
-        remaining < singleCap ? remaining : singleCap,
-      );
-      total += bytes.length;
-      assets[name] = bytes;
-    }
-    final checked = ThemePackValidator.validateParts(mergedJson, assets);
-    final archive = Archive()
-      ..add(ArchiveFile.bytes('theme.json', utf8.encode(jsonEncode(checked.json))));
-    for (final entry in checked.assets.entries) {
-      archive.add(ArchiveFile.bytes(entry.key, entry.value));
-    }
-    final bytes = Uint8List.fromList(ZipEncoder().encode(archive));
-    ThemePackValidator.validateArchive(bytes);
-    final target = File(destination);
-    if (await target.exists()) {
-      throw const ThemeImportException(ThemeImportProblem.storage, 'export_exists');
-    }
-    await target.parent.create(recursive: true);
-    await temporary.writeAsBytes(bytes, flush: true);
-    await temporary.rename(destination);
-  } on ThemeValidationException catch (error) {
-    throw _mapValidationProblem(error);
-  } on FormatException {
-    throw const ThemeImportException(ThemeImportProblem.badPack);
-  } on FileSystemException catch (error) {
-    throw ThemeImportException(ThemeImportProblem.storage, null, error.osError?.errorCode);
-  } finally {
-    try {
-      if (await temporary.exists()) await temporary.delete();
-    } on FileSystemException {
-      // Ignored.
-    }
   }
 }

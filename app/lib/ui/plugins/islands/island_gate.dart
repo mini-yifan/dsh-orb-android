@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../plugins/seams/seat_state.dart' show seatRouteGuardReportProvider;
 import '../../../runtime/runtime_state.dart';
-import '../../../state/connection_state.dart';
 import '../../../state/hosts_state.dart';
 
 /// Whether a host's plugin routes refuse callers without the session cookie
