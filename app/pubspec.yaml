@@ -88,6 +88,7 @@ dependencies:
   http: ^1.6.0
   html: ^0.15.6
   pointycastle: ^4.0.0
+  archive: ^4.6.0
   # Full image decoding in the pet importer's background isolate. MIT.
   image: 4.12.0
 

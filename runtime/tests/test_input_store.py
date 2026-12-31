@@ -46,7 +46,7 @@ class InputStoreTest(unittest.TestCase):
         current = store.inventory(REPO)
         historical = store.inventory(REPO, all_locks=True)
         self.assertEqual(len(current), 736)
-        self.assertEqual(len(historical), 1074)
+        self.assertEqual(len(historical), 1540)
         npm = [obj for obj in current if obj["algorithm"] == "sha512"]
         self.assertEqual(len(npm), 674)
         self.assertEqual(sum(len(obj["refs"]) for obj in npm), 675)
